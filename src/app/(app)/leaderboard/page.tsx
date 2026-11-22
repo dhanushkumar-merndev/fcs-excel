@@ -18,7 +18,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export default function LeaderboardPage(props: PageProps<"/leaderboard">) {
   return (
-    <PageContainer className="max-w-3xl">
+    <PageContainer>
       <Suspense
         fallback={
           <div>

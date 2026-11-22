@@ -108,10 +108,10 @@ export function Leaderboard({
   const rest = board.matches - board.rows.length;
 
   return (
-    <div className="flex flex-col gap-4">
-      {board.me ? <MyPlace me={board.me} people={board.people} /> : null}
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_1fr] [&>*]:min-w-0">
+      {board.me ? <MyPlace me={board.me} people={board.people} className="xl:col-start-2 xl:row-start-1" /> : null}
 
-      <Card>
+      <Card className="xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:self-start">
         <CardHeader
           title={`${board.people} ${desk ? `on ${phaseShort(desk)}` : "salespeople"}`}
           description={`Updated ${formatTime(updatedAt)}`}
@@ -132,6 +132,7 @@ export function Leaderboard({
               {error}
             </p>
           ) : null}
+          {board.rows.length ? <ColumnHeads /> : null}
           {board.rows.length ? (
             <ol aria-busy={loading === "search"} className={cn("flex flex-col transition-opacity", loading === "search" && "opacity-50")}>
               {board.rows.map((r) => (
@@ -156,10 +157,10 @@ export function Leaderboard({
         </CardBody>
       </Card>
 
-      <Card>
+      <Card className={cn("xl:col-start-2 xl:self-start", board.me ? "xl:row-start-2" : "xl:row-start-1")}>
         <CardHeader title="How points work" description="Counted for the day shown, in IST." />
         <CardBody>
-          <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+          <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2 xl:grid-cols-1">
             {POINT_LABELS.map(([key, label]) => (
               <li key={key} className="flex justify-between gap-3">
                 <span className="text-fg-muted">{label}</span>
@@ -186,20 +187,59 @@ function RankBadge({ rank, points }: { rank: number; points: number }) {
   return <span className="tabular flex size-9 shrink-0 items-center justify-center text-sm font-semibold text-fg-muted">{rank}</span>;
 }
 
+/** Rank · name · (md+: one column per activity) · points. */
+const ROW_GRID = "grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-3 md:grid-cols-[36px_minmax(0,1fr)_repeat(6,64px)_80px]";
+
+const COLUMNS: [keyof BoardRow, string][] = [
+  ["calls", "Calls"],
+  ["connected", "Connected"],
+  ["follow_ups", "Follow-ups"],
+  ["pushed", "Pushed"],
+  ["quotes", "Quotes"],
+  ["bookings", "Bookings"],
+];
+
+function ColumnHeads() {
+  return (
+    <div aria-hidden className={cn(ROW_GRID, "hidden px-2 pb-1.5 text-xs text-fg-muted md:grid")}>
+      <span className="text-center">#</span>
+      <span>Name</span>
+      {COLUMNS.map(([key, label]) => (
+        <span key={key} className="truncate text-right">
+          {label}
+        </span>
+      ))}
+      <span className="text-right">Points</span>
+    </div>
+  );
+}
+
 function PersonRow({ row, me }: { row: BoardRow; me: boolean }) {
   return (
-    <li className={cn("flex items-center gap-3 rounded-xl px-2 py-2.5", me && "bg-subtle")}>
+    <li className={cn(ROW_GRID, "rounded-xl px-2 py-2.5", me && "bg-subtle")}>
       <RankBadge rank={row.rank} points={row.points} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <p className="truncate text-[15px] font-medium">
           {row.name}
           {me ? <span className="ml-1.5 text-xs font-normal text-fg-muted">(you)</span> : null}
         </p>
         <p className="truncate text-xs text-fg-subtle">
-          {row.desk ? `${phaseShort(row.desk)} · ` : ""}
-          {activityLine(row)}
+          {row.desk ? phaseShort(row.desk) : null}
+          <span className="md:hidden">
+            {row.desk ? " · " : ""}
+            {activityLine(row)}
+          </span>
         </p>
       </div>
+      {COLUMNS.map(([key, label]) => {
+        const n = row[key] as number;
+        return (
+          <span key={key} className={cn("tabular hidden text-right text-sm md:block", n ? "" : "text-fg-subtle")}>
+            <span className="sr-only">{label}: </span>
+            {n || "–"}
+          </span>
+        );
+      })}
       <span className="tabular text-right text-[15px] font-semibold">
         {row.points.toLocaleString("en-IN")}
         <span className="ml-1 text-xs font-normal text-fg-muted">pts</span>
@@ -208,9 +248,9 @@ function PersonRow({ row, me }: { row: BoardRow; me: boolean }) {
   );
 }
 
-function MyPlace({ me, people }: { me: BoardRow; people: number }) {
+function MyPlace({ me, people, className }: { me: BoardRow; people: number; className?: string }) {
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-line bg-surface px-4 py-3.5">
+    <div className={cn("flex items-center gap-4 rounded-2xl border border-line bg-surface px-4 py-3.5 xl:self-start", className)}>
       <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-subtle">
         <span className="tabular text-lg font-semibold">#{me.rank}</span>
       </div>
