@@ -12,6 +12,7 @@ import type {
   SalesTargetRow,
   WorkloadRow,
 } from "@/lib/domain/types";
+import { pageLossReasons, type LossReasonDesk, type LossReasonsQuery } from "@/lib/domain/loss-reasons";
 import type { Phase } from "@/lib/domain/stages";
 import type { DeskMetricRow, PersonMetricRow } from "@/lib/domain/targets";
 import type { QuotationLead } from "@/lib/quotation/build";
@@ -256,6 +257,41 @@ export type PipelineKpis = {
   scope: "team" | "me";
   generated_at: string;
 };
+
+/**
+ * One page of "why leads were lost" per desk (or one desk with `desk`), for an IST date range.
+ * Until loss_reasons_page() is migrated, pages pipeline_kpis' reasons in JS instead; pass
+ * `fallback` when the caller is already fetching them, to skip a second KPI query.
+ */
+export async function getLossReasons(
+  from: string,
+  to: string,
+  opts: LossReasonsQuery = {},
+  fallback?: () => Promise<PipelineKpis["loss_reasons"]>,
+): Promise<LossReasonDesk[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("loss_reasons_page", {
+    p_from: from,
+    p_to: to,
+    p_desk: opts.desk ?? null,
+    p_query: opts.query?.trim() || null,
+    p_limit: opts.limit ?? null,
+    p_offset: opts.offset ?? 0,
+  });
+  if (error) {
+    // PGRST202 / 42883: the function isn't in this database yet.
+    if (error.code !== "PGRST202" && error.code !== "42883") throw error;
+    return pageLossReasons(fallback ? await fallback() : (await getPipelineKpis(from, to)).loss_reasons, opts);
+  }
+  const num = (v: unknown) => Number(v ?? 0);
+  return ((data ?? []) as LossReasonDesk[]).map((d) => ({
+    desk: d.desk,
+    lost: num(d.lost),
+    reasons: num(d.reasons),
+    matches: num(d.matches),
+    rows: (d.rows ?? []).map((r) => ({ reason: r.reason, leads: num(r.leads) })),
+  }));
+}
 
 /** Desk flows and the daily-report numbers for an IST date range (inclusive). */
 export async function getPipelineKpis(from: string, to: string): Promise<PipelineKpis> {

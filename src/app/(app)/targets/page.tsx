@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { DailyReport } from "@/components/targets/daily-report";
 import { PlanForm } from "@/components/targets/plan-form";
-import { ActualVsTarget, LossReasons, PeopleTable, RevenueCard, ScorecardCard } from "@/components/targets/sections";
+import { LossReasons } from "@/components/targets/loss-reasons";
+import { ActualVsTarget, PeopleTable, RevenueCard, ScorecardCard } from "@/components/targets/sections";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
@@ -11,7 +12,7 @@ import { PermissionDenied } from "@/components/ui/states";
 import { getCurrentStaff } from "@/lib/auth/dal";
 import { addDays, todayIST } from "@/lib/domain/format";
 import { deskKpis, planFromRow, prorate, targetFunnel } from "@/lib/domain/targets";
-import { getPipelineKpis, getSalesTarget, getSettings, getTeam } from "@/lib/leads/queries";
+import { getLossReasons, getPipelineKpis, getSalesTarget, getSettings, getTeam } from "@/lib/leads/queries";
 
 export const metadata: Metadata = { title: "Targets" };
 
@@ -54,12 +55,15 @@ async function Content({ searchParams }: { searchParams: PageProps<"/targets">["
   const rangeEnd = monthEnd < today ? monthEnd : today;
   const started = monthStart <= today;
 
-  const [row, settings, team, kpis, day] = await Promise.all([
+  const kpisP = started ? getPipelineKpis(monthStart, rangeEnd) : Promise.resolve(null);
+  const [row, settings, team, kpis, day, losses] = await Promise.all([
     getSalesTarget(monthStart),
     getSettings(),
     getTeam(),
-    started ? getPipelineKpis(monthStart, rangeEnd) : Promise.resolve(null),
+    kpisP,
     getPipelineKpis(dayParam, dayParam),
+    // Only the top reasons per desk; the card fetches more on demand.
+    started ? getLossReasons(monthStart, rangeEnd, {}, async () => (await kpisP)?.loss_reasons ?? []) : Promise.resolve([]),
   ]);
   const plan = planFromRow(row);
   const funnel = targetFunnel(plan);
@@ -108,7 +112,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/targets">["
               <RevenueCard kpis={kpis} />
             </div>
             <PeopleTable people={kpis.people} plan={plan} names={names} deskOf={deskOf} />
-            <LossReasons reasons={kpis.loss_reasons} />
+            <LossReasons key={monthStart} initial={losses} from={monthStart} to={rangeEnd} />
           </>
         ) : (
           <p className="rounded-2xl border border-line p-6 text-center text-sm text-fg-muted">This month hasn&apos;t started yet.</p>

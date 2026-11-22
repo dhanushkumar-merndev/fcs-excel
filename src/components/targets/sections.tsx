@@ -248,31 +248,3 @@ export function PeopleTable({
     </Card>
   );
 }
-
-export function LossReasons({ reasons }: { reasons: PipelineKpis["loss_reasons"] }) {
-  if (!reasons.length) return null;
-  return (
-    <Card>
-      <CardHeader title="Why leads were lost" description="By the desk where they closed. Check these to keep qualification honest." />
-      <CardBody className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {PHASES.map((p) => {
-          const list = reasons.filter((r) => r.desk === p.value);
-          if (!list.length) return null;
-          return (
-            <div key={p.value}>
-              <p className="mb-1.5 text-sm font-semibold">{p.label}</p>
-              <ul className="flex flex-col gap-1 text-sm">
-                {list.map((r) => (
-                  <li key={r.reason} className="flex justify-between gap-3">
-                    <span className="min-w-0 truncate">{r.reason || "No reason"}</span>
-                    <span className="tabular text-fg-muted">{r.leads}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </CardBody>
-    </Card>
-  );
-}
