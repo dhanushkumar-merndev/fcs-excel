@@ -4,11 +4,14 @@
 --   call logged 1 · connected call +2 · follow-up completed 2 · lead pushed to the next desk 5
 --   · quotation sent 5 · booking confirmed 20
 -- Every active salesperson is ranked (ties share a rank), so a zero day still shows a place.
+-- p_desk ranks one BDE desk on its own (BDE 1 earns from calls, BDE 3 from bookings, so desks are
+-- fairer compared within themselves); 'desks' gives the head count per desk for the tabs.
 -- Any signed-in staff member can read it: it exposes names, desks and activity counts only.
 -- Paged and searchable by name; ranks are always the overall ranks, not ranks within the search.
 
 create or replace function public.leaderboard(
   p_day text,
+  p_desk text default null,
   p_query text default null,
   p_limit int default 10,
   p_offset int default 0
@@ -29,7 +32,8 @@ begin
   with
   w as (select 1 as call, 2 as connected, 2 as follow_up, 5 as pushed, 5 as quote, 20 as booking),
   people as (
-    select id, full_name, desk from public.profiles where role = 'salesperson' and is_active
+    select id, full_name, desk from public.profiles
+     where role = 'salesperson' and is_active and (p_desk is null or desk = p_desk)
   ),
   calls as (
     select caller_id person, count(*) calls, count(*) filter (where outcome = 'connected') connected
@@ -90,6 +94,9 @@ begin
   )
   select jsonb_build_object(
            'points', (select to_jsonb(w) from w),
+           'desks', coalesce((select jsonb_agg(jsonb_build_object('desk', desk, 'people', n) order by desk)
+                                from (select desk, count(*) n from public.profiles
+                                       where role = 'salesperson' and is_active and desk is not null group by desk) d), '[]'::jsonb),
            'people', (select count(*) from rows),
            'matches', (select count(*) from matched),
            'me', (select j from rows where id = auth.uid()),
@@ -100,5 +107,5 @@ begin
   return v_result;
 end $$;
 
-revoke all on function public.leaderboard(text, text, int, int) from public, anon;
-grant execute on function public.leaderboard(text, text, int, int) to authenticated;
+revoke all on function public.leaderboard(text, text, text, int, int) from public, anon;
+grant execute on function public.leaderboard(text, text, text, int, int) to authenticated;

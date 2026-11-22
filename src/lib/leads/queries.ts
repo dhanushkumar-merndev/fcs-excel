@@ -264,6 +264,7 @@ export async function getLeaderboard(day: string, opts: BoardQuery = {}): Promis
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("leaderboard", {
     p_day: day,
+    p_desk: opts.desk ?? null,
     p_query: opts.query?.trim() || null,
     p_limit: opts.limit ?? null,
     p_offset: opts.offset ?? 0,
@@ -273,7 +274,7 @@ export async function getLeaderboard(day: string, opts: BoardQuery = {}): Promis
     throw error;
   }
   const b = data as Board;
-  return { ...b, people: Number(b.people ?? 0), matches: Number(b.matches ?? 0), me: b.me ?? null, rows: b.rows ?? [] };
+  return { ...b, desks: (b.desks ?? []).map((d) => ({ desk: d.desk, people: Number(d.people) })), people: Number(b.people ?? 0), matches: Number(b.matches ?? 0), me: b.me ?? null, rows: b.rows ?? [] };
 }
 
 /**

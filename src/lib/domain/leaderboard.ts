@@ -22,7 +22,9 @@ export type BoardRow = {
 export type Board = {
   /** Points per action, as the database scores them (supabase/migrations/20261122110000_leaderboard.sql). */
   points: BoardPoints;
-  /** Active salespeople on the board. */
+  /** Active salespeople per desk, for the desk tabs (people with no desk are only under All). */
+  desks: { desk: Phase; people: number }[];
+  /** Active salespeople on the board (on the chosen desk, if any). */
   people: number;
   /** People matching the search (= people when not searching). */
   matches: number;
@@ -31,7 +33,7 @@ export type Board = {
   rows: BoardRow[];
 };
 
-export type BoardQuery = { query?: string | null; limit?: number; offset?: number };
+export type BoardQuery = { desk?: Phase | null; query?: string | null; limit?: number; offset?: number };
 
 /** "12 calls · 5 connected · 2 quotes · 1 booking": only what they did. */
 export function activityLine(r: BoardRow) {

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { formatTime } from "@/lib/domain/format";
 import { BOARD_PAGE, POINT_LABELS, activityLine, type Board, type BoardRow } from "@/lib/domain/leaderboard";
-import { phaseShort } from "@/lib/domain/stages";
+import { phaseShort, type Phase } from "@/lib/domain/stages";
 import { cn } from "@/lib/utils";
 
 const REFRESH_MS = 60_000;
@@ -18,7 +18,19 @@ const REFRESH_MS = 60_000;
  * rate-limited action (search is debounced in the input); today's board refreshes what's on
  * screen once a minute while the tab is visible.
  */
-export function Leaderboard({ day, isToday, initial, userId }: { day: string; isToday: boolean; initial: Board; userId: string }) {
+export function Leaderboard({
+  day,
+  desk,
+  isToday,
+  initial,
+  userId,
+}: {
+  day: string;
+  desk: Phase | null;
+  isToday: boolean;
+  initial: Board;
+  userId: string;
+}) {
   const [board, setBoard] = useState(initial);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState<"search" | "more" | "refresh" | null>(null);
@@ -41,7 +53,7 @@ export function Leaderboard({ day, isToday, initial, userId }: { day: string; is
     setQuery(q);
     setError(null);
     setLoading("search");
-    const res = await loadLeaderboard({ day, query: q || undefined });
+    const res = await loadLeaderboard({ day, desk, query: q || undefined });
     if (mine !== seq.current) return;
     setLoading(null);
     if (!res.ok) return setError(res.message);
@@ -53,7 +65,7 @@ export function Leaderboard({ day, isToday, initial, userId }: { day: string; is
     const mine = seq.current;
     setLoading("more");
     setError(null);
-    const res = await loadLeaderboard({ day, query: query || undefined, offset: board.rows.length });
+    const res = await loadLeaderboard({ day, desk, query: query || undefined, offset: board.rows.length });
     if (mine !== seq.current) return;
     setLoading(null);
     if (!res.ok) return setError(res.message);
@@ -65,6 +77,7 @@ export function Leaderboard({ day, isToday, initial, userId }: { day: string; is
     setLoading("refresh");
     const res = await loadLeaderboard({
       day,
+      desk,
       query: queryRef.current || undefined,
       limit: Math.min(Math.max(shown.current, BOARD_PAGE), 50),
     });
@@ -74,7 +87,7 @@ export function Leaderboard({ day, isToday, initial, userId }: { day: string; is
     setError(null);
     setBoard(res.data);
     setUpdatedAt(new Date());
-  }, [day]);
+  }, [day, desk]);
 
   useEffect(() => {
     if (!isToday) return;
@@ -100,7 +113,7 @@ export function Leaderboard({ day, isToday, initial, userId }: { day: string; is
 
       <Card>
         <CardHeader
-          title={`${board.people} salespeople`}
+          title={`${board.people} ${desk ? `on ${phaseShort(desk)}` : "salespeople"}`}
           description={`Updated ${formatTime(updatedAt)}`}
           action={
             <Button variant="ghost" size="sm" onClick={() => void refresh()} loading={loading === "refresh"} disabled={loading !== null}>
@@ -126,7 +139,7 @@ export function Leaderboard({ day, isToday, initial, userId }: { day: string; is
               ))}
             </ol>
           ) : (
-            <p className="px-2 py-6 text-center text-sm text-fg-muted">{query ? `No one called “${query}”.` : "No salespeople yet."}</p>
+            <p className="px-2 py-6 text-center text-sm text-fg-muted">{query ? `No one called “${query}”.` : desk ? `No one is on ${phaseShort(desk)} yet.` : "No salespeople yet."}</p>
           )}
           {rest > 0 ? (
             <Button
@@ -202,9 +215,7 @@ function MyPlace({ me, people }: { me: BoardRow; people: number }) {
         <span className="tabular text-lg font-semibold">#{me.rank}</span>
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-fg-muted">
-          Your place · of {people}
-        </p>
+        <p className="text-sm text-fg-muted">Your place · of {people}</p>
         <p className="truncate text-[13px] text-fg-subtle">{activityLine(me)}</p>
       </div>
       <p className="tabular text-2xl font-semibold">

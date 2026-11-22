@@ -16,7 +16,7 @@ let db: Db;
 let today: string;
 let lead: string;
 type Row = { rank: number; name: string; points: number; calls: number; connected: number; follow_ups: number; pushed: number; quotes: number; bookings: number };
-type Board = { points: Record<string, number>; people: number; matches: number; me: Row | null; rows: Row[] };
+type Board = { points: Record<string, number>; desks: { desk: string; people: number }[]; people: number; matches: number; me: Row | null; rows: Row[] };
 
 async function board(user: string, args: Record<string, unknown> = {}) {
   const all = { p_day: today, ...args };
@@ -95,6 +95,25 @@ describe("leaderboard", () => {
     expect(next.rows.map((r) => r.name)).toEqual(["Chirag", "Divya"]);
     const found = await board(MANAGER, { p_query: "  DIV " });
     expect(found).toMatchObject({ people: 4, matches: 1, rows: [{ name: "Divya", rank: 3 }] });
+  });
+
+  it("ranks one desk on its own and counts people per desk", async () => {
+    await db.query(`update public.profiles set desk = 'lead_desk' where id in ($1, $2)`, [ANIL, CHIRAG]);
+    await db.query(`update public.profiles set desk = 'qualification' where id = $1`, [BINA]);
+    const all = await board(BINA);
+    expect(all.desks).toEqual([
+      { desk: "lead_desk", people: 2 },
+      { desk: "qualification", people: 1 },
+    ]);
+    const bde1 = await board(BINA, { p_desk: "lead_desk" });
+    expect(bde1.people).toBe(2);
+    expect(bde1.rows.map((r) => [r.rank, r.name])).toEqual([
+      [1, "Anil"],
+      [2, "Chirag"],
+    ]);
+    expect(bde1.me).toBeNull(); // Bina is on BDE 2
+    const bde2 = await board(BINA, { p_desk: "qualification" });
+    expect(bde2.me).toMatchObject({ name: "Bina", rank: 1 });
   });
 
   it("only counts the chosen day", async () => {
