@@ -12,6 +12,7 @@ import type {
   SalesTargetRow,
   WorkloadRow,
 } from "@/lib/domain/types";
+import type { Board, BoardQuery } from "@/lib/domain/leaderboard";
 import { pageLossReasons, type LossReasonDesk, type LossReasonsQuery } from "@/lib/domain/loss-reasons";
 import type { Phase } from "@/lib/domain/stages";
 import type { DeskMetricRow, PersonMetricRow } from "@/lib/domain/targets";
@@ -257,6 +258,23 @@ export type PipelineKpis = {
   scope: "team" | "me";
   generated_at: string;
 };
+
+/** One IST day's leaderboard page. Null when the leaderboard() migration isn't applied yet. */
+export async function getLeaderboard(day: string, opts: BoardQuery = {}): Promise<Board | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("leaderboard", {
+    p_day: day,
+    p_query: opts.query?.trim() || null,
+    p_limit: opts.limit ?? null,
+    p_offset: opts.offset ?? 0,
+  });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") return null;
+    throw error;
+  }
+  const b = data as Board;
+  return { ...b, people: Number(b.people ?? 0), matches: Number(b.matches ?? 0), me: b.me ?? null, rows: b.rows ?? [] };
+}
 
 /**
  * One page of "why leads were lost" per desk (or one desk with `desk`), for an IST date range.

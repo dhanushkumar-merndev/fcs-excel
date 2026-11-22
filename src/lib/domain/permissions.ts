@@ -32,12 +32,12 @@ export type Capability =
   | "manageTeam"
   | "manageSettings";
 
-export type NavKey = "dashboard" | "leads" | "follow-ups" | "imports" | "reports" | "targets" | "team" | "chefs" | "settings";
+export type NavKey = "dashboard" | "leads" | "follow-ups" | "imports" | "reports" | "leaderboard" | "targets" | "team" | "chefs" | "settings";
 
 export function navFor(role: Role): NavKey[] {
   const items: NavKey[] = ["dashboard", "leads", "follow-ups"];
   if (can(role, "import")) items.push("imports");
-  items.push("reports");
+  items.push("reports", "leaderboard");
   if (can(role, "viewTeamWorkload")) items.push("targets", "team");
   if (can(role, "viewChefs")) items.push("chefs");
   if (can(role, "manageSettings")) items.push("settings");
