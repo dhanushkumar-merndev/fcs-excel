@@ -1,13 +1,14 @@
 "use client";
 
-import { CalendarDays, PhoneCall, Sparkles } from "lucide-react";
+import { CalendarDays, ChevronDown, PhoneCall, SearchX, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { StageBadge } from "@/components/leads/badges";
 import { CallLink } from "@/components/leads/call-link";
 import { LeadActionsProvider, useLeadActions } from "@/components/leads/lead-actions";
+import { SearchInput } from "@/components/leads/search-input";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { formatCalendarDate, formatDue, timeAgo } from "@/lib/domain/format";
 import { guestRangeLabel, humanizeCode } from "@/lib/domain/labels";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,22 @@ const SECTIONS: { kind: QueueItem["kind"]; title: string; empty?: string }[] = [
   { kind: "event", title: "Events in the next 7 days" },
 ];
 
+/** Cards shown per section before "Show more", and how many each press adds. */
+const PAGE = 10;
+
+/** Lower-cased name + occasion, the phone's digits and the lead number — what a search matches against. */
+function searchKey(item: QueueItem) {
+  const l = item.lead;
+  return `${l.customer_name} ${humanizeCode(l.occasion_code)} ${l.phone_e164.replace(/\D/g, "")} #${l.lead_number}`.toLowerCase();
+}
+
+function matches(key: string, q: string) {
+  const digits = q.replace(/\D/g, "");
+  // "98765 43210" or "+91 98765…" should still find the number.
+  if (digits.length >= 3 && /^[\d\s+()-]+$/.test(q)) return key.includes(digits);
+  return q.split(/\s+/).every((word) => key.includes(word));
+}
+
 export function ContactQueue(props: {
   userId: string;
   title: string;
@@ -65,6 +82,24 @@ function Queue({ title, items, counts, banner }: Parameters<typeof ContactQueue>
     { label: "Events this week", value: counts.events, href: "/leads?view=upcoming_events" },
   ];
   const next = items[0];
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState<Partial<Record<QueueItem["kind"], number>>>({});
+
+  // Search runs over what's already loaded: no request per keystroke, so nothing to rate-limit.
+  // The input debounces (400 ms) before this recomputes.
+  const keys = useMemo(() => new Map(items.map((i) => [i, searchKey(i)])), [items]);
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q ? items.filter((i) => matches(keys.get(i)!, q)) : items;
+    const by = new Map<QueueItem["kind"], QueueItem[]>();
+    for (const i of list) {
+      const group = by.get(i.kind);
+      if (group) group.push(i);
+      else by.set(i.kind, [i]);
+    }
+    return by;
+  }, [items, keys, query]);
+  const found = [...groups.values()].reduce((n, g) => n + g.length, 0);
 
   return (
     <div>
@@ -108,25 +143,67 @@ function Queue({ title, items, counts, banner }: Parameters<typeof ContactQueue>
           />
         </div>
       ) : (
-        <div className="flex flex-col gap-6">
-          {SECTIONS.map((section) => {
-            const list = items.filter((i) => i.kind === section.kind);
-            if (!list.length) return null;
-            return (
-              <section key={section.kind} aria-labelledby={`q-${section.kind}`}>
-                <h2 id={`q-${section.kind}`} className="mb-2 flex items-center gap-2 text-[13px] font-medium text-fg-muted">
-                  {section.title}
-                  <span className="tabular rounded-full bg-subtle px-1.5 text-[11px]">{list.length}</span>
-                </h2>
-                <ul className="flex flex-col gap-2">
-                  {list.map((item) => (
-                    <QueueCard key={item.lead.id} item={item} highlight={item === next} />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+        <>
+          {items.length > PAGE ? (
+            <div className="mb-5 flex">
+              <SearchInput
+                defaultValue=""
+                onSearch={(q) => {
+                  setQuery(q);
+                  setShown({});
+                }}
+                label="Search today's queue"
+                placeholder="Name, phone, lead # or occasion"
+              />
+            </div>
+          ) : null}
+          {query && found === 0 ? (
+            <div className="rounded-2xl border border-line">
+              <EmptyState
+                icon={<SearchX />}
+                title="No match in your queue"
+                description={`Nothing here matches "${query}". Search all your leads instead.`}
+                action={
+                  <Link href={`/leads?q=${encodeURIComponent(query)}`} className={buttonVariants({ variant: "secondary" })}>
+                    Search my leads
+                  </Link>
+                }
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-6">
+              {SECTIONS.map((section) => {
+                const list = groups.get(section.kind);
+                if (!list?.length) return null;
+                const limit = shown[section.kind] ?? PAGE;
+                const rest = list.length - limit;
+                return (
+                  <section key={section.kind} aria-labelledby={`q-${section.kind}`}>
+                    <h2 id={`q-${section.kind}`} className="mb-2 flex items-center gap-2 text-[13px] font-medium text-fg-muted">
+                      {section.title}
+                      <span className="tabular rounded-full bg-subtle px-1.5 text-[11px]">{list.length}</span>
+                    </h2>
+                    <ul className="flex flex-col gap-2">
+                      {list.slice(0, limit).map((item) => (
+                        <QueueCard key={item.lead.id} item={item} highlight={!query && item === next} />
+                      ))}
+                    </ul>
+                    {rest > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setShown((s) => ({ ...s, [section.kind]: limit + PAGE }))}
+                        className={buttonVariants({ variant: "ghost", className: "mt-2 h-10 w-full" })}
+                      >
+                        <ChevronDown /> Show {Math.min(rest, PAGE)} more
+                        <span className="text-fg-subtle">· {rest} left</span>
+                      </button>
+                    ) : null}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

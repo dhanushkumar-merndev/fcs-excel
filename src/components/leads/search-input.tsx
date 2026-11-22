@@ -5,7 +5,17 @@ import { useEffect, useRef } from "react";
 import { useSyncedState } from "@/lib/hooks";
 
 /** Debounced search that writes to the URL; Enter searches immediately. */
-export function SearchInput({ defaultValue, onSearch }: { defaultValue: string; onSearch: (q: string) => void }) {
+export function SearchInput({
+  defaultValue,
+  onSearch,
+  label = "Search leads",
+  placeholder = "Name, phone, lead # or campaign",
+}: {
+  defaultValue: string;
+  onSearch: (q: string) => void;
+  label?: string;
+  placeholder?: string;
+}) {
   const [value, setValue] = useSyncedState(defaultValue);
   const timer = useRef<number | undefined>(undefined);
   const last = useRef(defaultValue);
@@ -35,8 +45,8 @@ export function SearchInput({ defaultValue, onSearch }: { defaultValue: string; 
         type="search"
         inputMode="search"
         enterKeyHint="search"
-        aria-label="Search leads"
-        placeholder="Name, phone, lead # or campaign"
+        aria-label={label}
+        placeholder={placeholder}
         value={value}
         onChange={(e) => {
           const next = e.target.value;
