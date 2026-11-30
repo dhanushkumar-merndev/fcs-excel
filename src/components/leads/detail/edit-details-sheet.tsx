@@ -43,7 +43,20 @@ function fromLead(lead: LeadRow): Form {
   };
 }
 
-export function EditDetailsSheet({ lead, open, onOpenChange }: { lead: LeadRow; open: boolean; onOpenChange: (open: boolean) => void }) {
+export type DetailsPrefill = Partial<Pick<Form, "occasion_code" | "menu_code" | "guest_range" | "event_date" | "event_address" | "service_type" | "budget_inr">>;
+
+export function EditDetailsSheet({
+  lead,
+  open,
+  onOpenChange,
+  prefill,
+}: {
+  lead: LeadRow;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Values to start the form with (e.g. what the AI heard); saved only if the person saves. */
+  prefill?: DetailsPrefill | null;
+}) {
   const run = useRunAction();
   const [requestId, rotate] = useRequestId();
   const [form, setForm] = useState<Form>(() => fromLead(lead));
@@ -53,7 +66,7 @@ export function EditDetailsSheet({ lead, open, onOpenChange }: { lead: LeadRow; 
 
   useOnOpen(open, () => {
     const f = fromLead(lead);
-    setForm(f);
+    setForm({ ...f, ...(prefill ?? {}) });
     setInitial(f);
     setError(null);
   });
@@ -88,7 +101,7 @@ export function EditDetailsSheet({ lead, open, onOpenChange }: { lead: LeadRow; 
       open={open}
       onOpenChange={(next) => !saving && onOpenChange(next)}
       title="Edit details"
-      description="Important changes are recorded in the activity timeline."
+      description={prefill ? "Filled in with what the AI heard. Check each value before saving." : "Important changes are recorded in the activity timeline."}
       size="lg"
       footer={
         <>

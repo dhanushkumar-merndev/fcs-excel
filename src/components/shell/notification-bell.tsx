@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CalendarClock, CircleCheck, FileSpreadsheet, UserPlus } from "lucide-react";
+import { Bell, Bot, CalendarClock, CircleCheck, FileSpreadsheet, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
@@ -23,6 +23,8 @@ export function notificationIcon(type: string) {
       return <CalendarClock />;
     case "import_completed":
       return <FileSpreadsheet />;
+    case "ai_call":
+      return <Bot />;
     default:
       return <CircleCheck />;
   }

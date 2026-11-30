@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type {
+  AiCallRow,
   BusinessSettings,
   FollowUpRow,
   LeadEventRow,
@@ -84,6 +85,7 @@ export type LeadDetail = {
   importInfo: { id: string; file_name: string; sheet_name: string | null; created_at: string } | null;
   payments: (LeadPaymentRow & { recorder: { full_name: string } | null })[];
   handoffs: (LeadHandoffRow & { from_owner: { full_name: string } | null; to_owner: { full_name: string } | null })[];
+  aiCalls: AiCallRow[];
 };
 
 /** Just the fields a quotation prints. RLS decides visibility, same as the lead page. */
@@ -108,7 +110,7 @@ export async function getLeadDetail(id: string): Promise<LeadDetail | null> {
     .maybeSingle();
   if (!lead) return null;
 
-  const [followUps, notes, events, related, batch, payments, handoffs] = await Promise.all([
+  const [followUps, notes, events, related, batch, payments, handoffs, aiCalls] = await Promise.all([
     supabase
       .from("follow_ups")
       .select("*, assignee:profiles!follow_ups_assignee_id_fkey(full_name), completer:profiles!follow_ups_completed_by_fkey(full_name)")
@@ -148,6 +150,7 @@ export async function getLeadDetail(id: string): Promise<LeadDetail | null> {
       .select("*, from_owner:profiles!lead_handoffs_from_owner_id_fkey(full_name), to_owner:profiles!lead_handoffs_to_owner_id_fkey(full_name)")
       .eq("lead_id", id)
       .order("created_at", { ascending: true }),
+    supabase.from("ai_calls").select(AI_CALL_COLUMNS).eq("lead_id", id).order("created_at", { ascending: false }).limit(20),
   ]);
 
   return {
@@ -159,7 +162,92 @@ export async function getLeadDetail(id: string): Promise<LeadDetail | null> {
     importInfo: (batch.data as LeadDetail["importInfo"]) ?? null,
     payments: (payments.data ?? []) as unknown as LeadDetail["payments"],
     handoffs: (handoffs.data ?? []) as unknown as LeadDetail["handoffs"],
+    aiCalls: (aiCalls.data ?? []) as unknown as AiCallRow[],
   };
+}
+
+const AI_CALL_COLUMNS =
+  "id, lead_id, owner_id, attempt, voice_call_id, status, outcome, call_outcome, language, duration_seconds, summary, answers, turns, has_recording, final, retry_at, error, created_at, answered_at, ended_at, result_at";
+
+export type AiDesk = {
+  /** The admin's master switch. */
+  available: boolean;
+  /** This person's own switch. */
+  enabled: boolean;
+  perPerson: number;
+  live: number;
+  today: { calls: number; reached: number; noAnswer: number };
+  /** Own open BDE 1 leads the AI can still call (new or attempted, no final AI attempt). */
+  waiting: number;
+  recent: (Pick<AiCallRow, "id" | "lead_id" | "status" | "outcome" | "summary" | "duration_seconds" | "created_at" | "attempt"> & {
+    lead: { customer_name: string; lead_number: number } | null;
+  })[];
+};
+
+/** The AI calling card on a BDE 1 person's home page. */
+export async function getAiDesk(staffId: string, dayStartIso: string): Promise<AiDesk> {
+  const supabase = await createClient();
+  const [settings, dialer, live, today, recent, open, finals] = await Promise.all([
+    supabase.from("business_settings").select("ai_calling_enabled, ai_max_parallel_per_person").eq("id", 1).maybeSingle(),
+    supabase.from("ai_dialers").select("enabled").eq("profile_id", staffId).maybeSingle(),
+    supabase.from("ai_calls").select("id", { count: "exact", head: true }).eq("owner_id", staffId).in("status", ["dialing", "in_call"]),
+    supabase.from("ai_calls").select("status, call_outcome").eq("owner_id", staffId).gte("created_at", dayStartIso).limit(2000),
+    supabase
+      .from("ai_calls")
+      .select("id, lead_id, status, outcome, summary, duration_seconds, created_at, attempt, lead:leads(customer_name, lead_number)")
+      .eq("owner_id", staffId)
+      .order("created_at", { ascending: false })
+      .limit(8),
+    supabase
+      .from("leads")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", staffId)
+      .eq("phase", "lead_desk")
+      .in("stage", ["new", "contact_attempted"]),
+    supabase
+      .from("ai_calls")
+      .select("lead_id, lead:leads!inner(owner_id, phase, stage)")
+      .eq("final", true)
+      .eq("lead.owner_id", staffId)
+      .eq("lead.phase", "lead_desk")
+      .in("lead.stage", ["new", "contact_attempted"])
+      .limit(5000),
+  ]);
+  const rows = (today.data ?? []) as { status: string; call_outcome: string | null }[];
+  const finished = new Set(((finals.data ?? []) as { lead_id: string }[]).map((r) => r.lead_id));
+  return {
+    available: Boolean(settings.data?.ai_calling_enabled),
+    enabled: Boolean(dialer.data?.enabled),
+    perPerson: settings.data?.ai_max_parallel_per_person ?? 3,
+    live: live.count ?? 0,
+    today: {
+      calls: rows.length,
+      reached: rows.filter((r) => r.call_outcome === "connected" || r.call_outcome === "callback_requested").length,
+      noAnswer: rows.filter((r) => r.status === "no_answer").length,
+    },
+    waiting: Math.max((open.count ?? 0) - finished.size, 0),
+    recent: (recent.data ?? []) as unknown as AiDesk["recent"],
+  };
+}
+
+export type AiDialerRow = { id: string; full_name: string; enabled: boolean; live: number };
+
+/** Settings: every BDE 1 person and their AI calling switch (admin). */
+export async function getAiDialers(): Promise<AiDialerRow[]> {
+  const supabase = await createClient();
+  const [people, dialers, live] = await Promise.all([
+    supabase.from("profiles").select("id, full_name").eq("role", "salesperson").eq("desk", "lead_desk").eq("is_active", true).is("deleted_at", null).order("full_name"),
+    supabase.from("ai_dialers").select("profile_id, enabled"),
+    supabase.from("ai_calls").select("owner_id").in("status", ["dialing", "in_call"]).limit(500),
+  ]);
+  const on = new Map(((dialers.data ?? []) as { profile_id: string; enabled: boolean }[]).map((d) => [d.profile_id, d.enabled]));
+  const counts = new Map<string, number>();
+  for (const r of (live.data ?? []) as { owner_id: string }[]) counts.set(r.owner_id, (counts.get(r.owner_id) ?? 0) + 1);
+  return ((people.data ?? []) as { id: string; full_name: string }[]).map((p) => ({
+    ...p,
+    enabled: on.get(p.id) ?? false,
+    live: counts.get(p.id) ?? 0,
+  }));
 }
 
 export async function getNoteRevisions(noteId: string) {

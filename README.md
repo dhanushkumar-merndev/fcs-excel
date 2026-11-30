@@ -106,6 +106,41 @@ Leads can run through four desks, each staffed by its own salespeople (separate 
 
 Rollout: run `pnpm db:migrate` on the database **before** deploying the app (the migration is additive and works with the current app), deploy, then assign desks and switch it on.
 
+## AI calling (BDE 1)
+
+A BDE 1 person switches **AI calling** on from their home page, and the voice agent calls their own new leads (New or Contact Attempted, still with BDE 1), newest first, a few at a time. Each call's outcome, summary, transcript and recording land on the lead, with **The AI heard** suggestions (event date, guests, location, service, menu, budget) behind a **Review & apply** button. Nothing moves to BDE 2 by itself: the person reads the call and pushes the lead. A connected AI call counts for the "connected call before BDE 2" check.
+
+- **Where it runs.** The voice backend (`agents-code/voice-backend`: Plivo for the phone line, Sarvam for speech and the AI model) runs on the VPS behind `https://voice-api.fcs-sales.tech`. This app only places calls and receives the results, so Vercel does very little work. The backend handled 300 calls at once on 2 CPU / 4 GB in its stress test. The real limits are the Plivo and Sarvam plans. **Each call minute costs Plivo plus Sarvam money**, even though the VPS is prepaid.
+- **Flow.**
+  - `pg_cron` calls `POST /api/voice/dispatch` every minute, but only while someone has AI calling on.
+  - `ai_dispatch_claim()` picks leads within the caps, and the app places each call with `POST /v1/calls`. The request carries a `crm` link (the attempt id and a per-call token).
+  - The backend reports back, signed with HMAC, to `/api/voice/provider-voice-ai-event` (answered, no answer, recording ready) and `/api/voice/provider-ai-agent-result` (outcome, summary, answers, transcript). A finished call starts the next one straight away.
+- **Rules.**
+  - Admins set calls at once in total and per person, tries per lead (when nobody picks up) and minutes between tries under **Settings → AI calling**. They can also switch anyone's AI calling on or off there.
+  - Someone who talked, a wrong number, or "do not call" is never called again by the AI.
+  - A callback request adds a follow-up for the owner. The owner gets a notification whenever the AI reaches someone.
+  - Call hours are enforced by the voice backend (`CALL_HOURS_*`).
+- **Separate from people's own calls.** AI calls are stored in `ai_calls`, not `call_logs`, so the leaderboard, reports and desk KPIs keep counting people's own calls.
+
+Setup, once:
+
+1. **DNS** (Hostinger → `fcs-sales.tech` → Edit DNS): add `A voice-api → 189.72.182.241` and `A voice → 189.72.182.241` (TTL 300). Leave `@` and `www` alone.
+2. **VPS**:
+   - Open only ports 22, 80 and 443, and use SSH keys.
+   - Install Docker and copy `agents-code`. Fill the root `.env`:
+     - `APP_ENV=production`, `PUBLIC_BASE_URL=https://voice-api.fcs-sales.tech`, `API_DOMAIN=voice-api.fcs-sales.tech`, `DASHBOARD_DOMAIN=voice.fcs-sales.tech`
+     - `CRM_EDGE_BASE_URL=https://fcs-crm-sales.vercel.app/api/voice` and `CRM_SERVICE_SECRET=<openssl rand -hex 32>`
+     - `CALL_ALLOWED_PREFIXES=+91`, `CALL_HOURS_*`, `MAX_ACTIVE_CALLS`
+     - Plivo and Sarvam keys, new passwords
+   - Then `./scripts/download_models.sh` and `docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file ../.env up -d --build` (details in `voice-backend/README.md`).
+3. **Voice dashboard** (`https://voice.fcs-sales.tech`):
+   - Create the agent: persona, voice, knowledge base.
+   - Don't add fields named `call_outcome`, `occasion`, `event_date`, `guests`, `location`, `service_type`, `menu` or `budget`. The CRM asks for these on every call (`src/lib/voice/map.ts`).
+   - Create an organisation API key (read + call) and place a test call to your own phone.
+4. **Vercel**: `VOICE_API_URL=https://voice-api.fcs-sales.tech`, `VOICE_API_KEY=vk_…`, `VOICE_AGENT_ID=<agent id>`, `AI_AGENT_SERVICE_SECRET=<same as CRM_SERVICE_SECRET>`. Redeploy.
+5. `pnpm db:migrate --target live`, then `pnpm voice:setup --target live` (stores the cron secret in Vault and schedules the minute job).
+6. **Settings → AI calling**: switch it on and set the caps. Then switch it on for one BDE 1 person first.
+
 ## How it works
 
 **Permissions are enforced in Postgres.**
@@ -157,6 +192,7 @@ Rollout: run `pnpm db:migrate` on the database **before** deploying the app (the
 | `pnpm db:projects` / `db:inspect` / `db:migrate` | Supabase Management API tooling (`--target staging\|live`) |
 | `pnpm env:pull` / `auth:config` / `bootstrap:admin` / `seed:demo` | Environment and auth setup, first admin, demo data |
 | `pnpm sync:setup` / `sync:sheet` | Google Sheet sync: configure and schedule it, or dry-run what the next sync would import |
+| `pnpm voice:setup` | AI calling: schedule the minute dispatch job (`--rotate-secret`, `--remove`) |
 | `pnpm fixtures` | Regenerates the import test files in `tests/fixtures/` |
 
 ## Project layout

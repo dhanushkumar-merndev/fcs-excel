@@ -2,8 +2,9 @@ import "server-only";
 import { addDays, formatCalendarDate, istParts, istToInstant, todayIST } from "@/lib/domain/format";
 import { deskKpi, planFromRow } from "@/lib/domain/targets";
 import type { Staff } from "@/lib/domain/types";
-import { getPipelineKpis, getSalesTarget, getSettings } from "@/lib/leads/queries";
+import { getAiDesk, getPipelineKpis, getSalesTarget, getSettings } from "@/lib/leads/queries";
 import { createClient } from "@/lib/supabase/server";
+import { AiCallingCard } from "./ai-calling-card";
 import { ContactQueue, type QueueItem } from "./contact-queue";
 import { DeskStrip } from "./desk-kpis";
 
@@ -115,10 +116,17 @@ export async function SalesHome({ staff }: { staff: Staff }) {
   const s = (summary.data ?? {}) as Record<string, number>;
   const firstName = staff.fullName.split(" ")[0];
 
-  const banner =
-    staff.desk && settings?.pipeline_enabled && kpis ? (
-      <DeskStrip kpi={deskKpi(kpis.desks, staff.desk, planFromRow(target))} period="this month" mine />
-    ) : null;
+  // BDE 1: the AI caller, once an admin has switched AI calling on.
+  const aiDesk = staff.desk === "lead_desk" && settings?.ai_calling_enabled ? await getAiDesk(staff.id, istToInstant(today).toISOString()) : null;
+
+  const banner = (
+    <>
+      {staff.desk && settings?.pipeline_enabled && kpis ? (
+        <DeskStrip kpi={deskKpi(kpis.desks, staff.desk, planFromRow(target))} period="this month" mine />
+      ) : null}
+      {aiDesk ? <AiCallingCard desk={aiDesk} userId={staff.id} /> : null}
+    </>
+  );
 
   return (
     <ContactQueue

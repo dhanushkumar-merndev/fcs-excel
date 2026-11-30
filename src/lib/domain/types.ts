@@ -174,6 +174,11 @@ export type BusinessSettings = {
   round_robin_enabled: boolean;
   pipeline_enabled: boolean;
   first_call_sla_minutes: number;
+  ai_calling_enabled: boolean;
+  ai_max_parallel_total: number;
+  ai_max_parallel_per_person: number;
+  ai_max_attempts: number;
+  ai_retry_gap_minutes: number;
   lost_reasons: string[];
   unqualified_reasons: string[];
   updated_at: string;
@@ -227,4 +232,29 @@ export type SalesTargetRow = {
   chef_ticket_inr: string | number;
   catering_ticket_inr: string | number;
   chef_mix_pct: string | number;
+};
+
+/** One AI call attempt (voice agent on the VPS). Answers are suggestions; nothing is applied by itself. */
+export type AiCallRow = {
+  id: string;
+  lead_id: string;
+  owner_id: string;
+  attempt: number;
+  voice_call_id: string | null;
+  status: "dialing" | "in_call" | "done" | "no_answer" | "failed";
+  outcome: string | null;
+  call_outcome: string | null;
+  language: string | null;
+  duration_seconds: number | null;
+  summary: string | null;
+  answers: Record<string, unknown>;
+  turns: { speaker: "AGENT" | "CUSTOMER"; text: string }[];
+  has_recording: boolean;
+  final: boolean;
+  retry_at: string | null;
+  error: string | null;
+  created_at: string;
+  answered_at: string | null;
+  ended_at: string | null;
+  result_at: string | null;
 };

@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Leaderboard Spotlight Video</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html {
+      width: 100%; height: 100%;
+      background: #090d16;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      color: #f8fafc;
+    }
+    #stage {
+      position: relative;
+      width: 1080px; height: 1920px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 15%, #1e293b 0%, #090d16 65%, #050811 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 100px 60px 140px 60px;
+    }
+
+    /* Ambient Glowing Orbs */
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .orb-1 {
+      width: 650px; height: 650px;
+      background: rgba(56, 189, 248, 0.18);
+      top: 50px; left: -100px;
+    }
+    .orb-2 {
+      width: 700px; height: 700px;
+      background: rgba(234, 179, 8, 0.16);
+      top: 350px; right: -120px;
+    }
+    .orb-3 {
+      width: 600px; height: 600px;
+      background: rgba(168, 85, 247, 0.15);
+      bottom: 200px; left: 150px;
+    }
+
+    /* Particles Canvas */
+    #confetti-canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 1080px; height: 1920px;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    .content-layer {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Top Brand Header */
+    .header-bar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      opacity: 0;
+      transform: translateY(-30px);
+      transition: all 0.5s ease-out;
+    }
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 24px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(20px);
+    }
+    .brand-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 16px #22c55e;
+    }
+    .brand-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+    .date-tag {
+      font-size: 28px;
+      font-weight: 600;
+      color: #e2e8f0;
+      letter-spacing: 0.5px;
+    }
+
+    /* Main Showcase Hero Card */
+    .hero-card {
+      width: 100%;
+      margin-top: 50px;
+      padding: 50px 40px;
+      border-radius: 44px;
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.85) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(30px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+      opacity: 0;
+      transform: scale(0.92);
+    }
+
+    /* Rank Trophy Emblem */
+    .rank-emblem {
+      position: relative;
+      width: 180px; height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+    .rank-glow {
+      position: absolute;
+      width: 220px; height: 220px;
+      border-radius: 50%;
+      filter: blur(30px);
+      opacity: 0.8;
+    }
+    .rank-glow.gold { background: rgba(234, 179, 8, 0.45); }
+    .rank-glow.silver { background: rgba(203, 213, 225, 0.35); }
+    .rank-glow.bronze { background: rgba(217, 119, 6, 0.4); }
+
+    .trophy-badge {
+      position: relative;
+      width: 160px; height: 160px;
+      border-radius: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+    }
+    .trophy-badge.gold {
+      background: linear-gradient(135deg, #fef08a 0%, #eab308 50%, #854d0e 100%);
+      color: #422006;
+    }
+    .trophy-badge.silver {
+      background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 50%, #475569 100%);
+      color: #0f172a;
+    }
+    .trophy-badge.bronze {
+      background: linear-gradient(135deg, #fed7aa 0%, #d97706 50%, #7c2d12 100%);
+      color: #431407;
+    }
+
+    .trophy-icon {
+      font-size: 64px;
+      line-height: 1;
+    }
+    .rank-number {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -1px;
+      margin-top: 4px;
+    }
+
+    /* Performer Details */
+    .performer-name {
+      font-size: 64px;
+      font-weight: 800;
+      letter-spacing: -1.5px;
+      color: #ffffff;
+      margin-bottom: 8px;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+    .desk-pill {
+      display: inline-block;
+      padding: 8px 24px;
+      border-radius: 9999px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
+      font-size: 26px;
+      font-weight: 600;
+      margin-bottom: 24px;
+    }
+
+    /* Big Points Banner */
+    .points-banner {
+      width: 100%;
+      padding: 24px 30px;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      margin-top: 10px;
+    }
+    .points-label {
+      font-size: 24px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+    .points-val {
+      font-size: 68px;
+      font-weight: 900;
+      color: #facc15;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 30px rgba(250, 204, 21, 0.5);
+    }
+
+    /* Metrics Grid */
+    .metrics-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      margin-top: 40px;
+    }
+    .metric-card {
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 28px;
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      backdrop-filter: blur(16px);
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    .metric-card.highlight {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.15) 0%, rgba(15, 23, 42, 0.6) 100%);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      box-shadow: 0 0 25px rgba(34, 197, 94, 0.15);
+    }
+    .metric-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #94a3b8;
+      font-size: 22px;
+      font-weight: 500;
+    }
+    .metric-icon {
+      font-size: 26px;
+    }
+    .metric-number {
+      font-size: 52px;
+      font-weight: 800;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+    .metric-card.highlight .metric-number {
+      color: #4ade80;
+    }
+
+    /* Bottom Subtitles / Caption Area */
+    .captions-area {
+      width: 100%;
+      min-height: 160px;
+      padding: 24px 36px;
+      border-radius: 32px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(25px);
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      z-index: 20;
+    }
+    .caption-text {
+      font-size: 38px;
+      line-height: 1.35;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: #94a3b8;
+    }
+    .caption-word {
+      display: inline-block;
+      margin: 0 6px;
+      transition: color 0.1s, transform 0.1s;
+    }
+    .caption-word.active {
+      color: #facc15;
+      transform: scale(1.14);
+      text-shadow: 0 0 20px rgba(250, 204, 21, 0.8);
+    }
+    .caption-word.past {
+      color: #f1f5f9;
+    }
+
+    /* Sound Visualizer Waves */
+    .wave-bars {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      margin-top: 14px;
+    }
+    .bar {
+      width: 5px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      height: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <canvas id="confetti-canvas"></canvas>
+
+    <div class="content-layer">
+      <!-- Header -->
+      <div id="header-bar" class="header-bar">
+        <div class="brand-pill">
+          <div class="brand-dot"></div>
+          <span class="brand-title">FCS Sales Leaderboard</span>
+        </div>
+        <div id="date-tag" class="date-tag">Today's Standings</div>
+      </div>
+
+      <!-- Hero Card -->
+      <div id="hero-card" class="hero-card">
+        <div class="rank-emblem">
+          <div id="rank-glow" class="rank-glow gold"></div>
+          <div id="trophy-badge" class="trophy-badge gold">
+            <span class="trophy-icon" id="trophy-icon">🏆</span>
+            <span class="rank-number" id="rank-number">#1</span>
+          </div>
+        </div>
+
+        <h1 id="performer-name" class="performer-name">Sales Pro</h1>
+        <div id="desk-pill" class="desk-pill">BDE 1 · Lead Generation</div>
+
+        <div class="points-banner">
+          <span class="points-label">Total Points</span>
+          <span id="points-val" class="points-val">0</span>
+        </div>
+      </div>
+
+      <!-- Metrics Grid -->
+      <div class="metrics-grid">
+        <div id="m-calls" class="metric-card">
+          <div class="metric-head"><span class="metric-icon">📞</span> Calls Logged</div>
+          <div id="val-calls" class="metric-number">0</div>
+        </div>
+        <div id="m-connected" class="metric-card">
+          <div class="metric-head"><span class="metric-icon">🤝</span> Connected</div>
+          <div id="val-connected" class="metric-number">0</div>
+        </div>
+        <div id="m-quotes" class="metric-card">
+          <div class="metric-head"><span class="metric-icon">📄</span> Quotations</div>
+          <div id="val-quotes" class="metric-number">0</div>
+        </div>
+        <div id="m-bookings" class="metric-card highlight">
+          <div class="metric-head"><span class="metric-icon">🎯</span> Bookings Confirmed</div>
+          <div id="val-bookings" class="metric-number">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtitle / Captions -->
+    <div class="content-layer" style="width: 100%;">
+      <div class="captions-area">
+        <div id="caption-box" class="caption-text">
+          Daily Leaderboard Highlights
+        </div>
+      </div>
+      <div class="wave-bars" id="wave-bars">
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Parse data from query string or window global
+    const params = new URLSearchParams(window.location.search);
+    let DATA = window.__VIDEO_DATA__ || {};
+    if (params.get("data")) {
+      try {
+        DATA = JSON.parse(decodeURIComponent(params.get("data")));
+      } catch (e) {
+        console.error("Failed to parse data param", e);
+      }
+    }
+
+    // Default Fallbacks
+    const name = DATA.name || "Dhanush";
+    const rank = Number(DATA.rank || 1);
+    const desk = DATA.desk || "BDE 1 · Lead Gen";
+    const points = Number(DATA.points || 120);
+    const calls = Number(DATA.calls || 24);
+    const connected = Number(DATA.connected || 14);
+    const quotes = Number(DATA.quotes || 4);
+    const bookings = Number(DATA.bookings || 2);
+    const dateStr = DATA.date || "Today's Standings";
+    const words = DATA.words || [];
+
+    // DOM Elements
+    const elHeader = document.getElementById("header-bar");
+    const elDate = document.getElementById("date-tag");
+    const elHero = document.getElementById("hero-card");
+    const elName = document.getElementById("performer-name");
+    const elDesk = document.getElementById("desk-pill");
+    const elRankNum = document.getElementById("rank-number");
+    const elTrophy = document.getElementById("trophy-badge");
+    const elTrophyIcon = document.getElementById("trophy-icon");
+    const elRankGlow = document.getElementById("rank-glow");
+    const elPointsVal = document.getElementById("points-val");
+
+    const elMCalls = document.getElementById("m-calls");
+    const elValCalls = document.getElementById("val-calls");
+    const elMConnected = document.getElementById("m-connected");
+    const elValConnected = document.getElementById("val-connected");
+    const elMQuotes = document.getElementById("m-quotes");
+    const elValQuotes = document.getElementById("val-quotes");
+    const elMBookings = document.getElementById("m-bookings");
+    const elValBookings = document.getElementById("val-bookings");
+    const elCaption = document.getElementById("caption-box");
+
+    // Populate static text
+    elName.textContent = name;
+    elDesk.textContent = desk;
+    elDate.textContent = dateStr;
+    elRankNum.textContent = "#" + rank;
+
+    const rankTier = rank === 1 ? "gold" : rank === 2 ? "silver" : "bronze";
+    elTrophy.className = "trophy-badge " + rankTier;
+    elRankGlow.className = "rank-glow " + rankTier;
+    elTrophyIcon.textContent = rank === 1 ? "🏆" : rank === 2 ? "🥈" : "🥉";
+
+    // Setup Confetti Particles
+    const canvas = document.getElementById("confetti-canvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = 1080;
+    canvas.height = 1920;
+
+    const particles = [];
+    const colors = ["#facc15", "#38bdf8", "#4ade80", "#f43f5e", "#a855f7", "#ffffff"];
+    for (let i = 0; i < 90; i++) {
+      particles.push({
+        x: 540 + (Math.random() - 0.5) * 200,
+        y: 480 + (Math.random() - 0.5) * 100,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -Math.random() * 24 - 8,
+        gravity: 0.75 + Math.random() * 0.35,
+        size: 12 + Math.random() * 14,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 0.2,
+        color: colors[i % colors.length]
+      });
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * Math.min(Math.max(t, 0), 1);
+    }
+
+    function easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      const p = Math.min(Math.max(t, 0), 1) - 1;
+      return 1 + c3 * Math.pow(p, 3) + c1 * Math.pow(p, 2);
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 3);
+    }
+
+    // Deterministic seek function called by frame renderer
+    window.seek = function(t) {
+      // 1. Header (0.0s -> 0.8s)
+      const tHead = Math.min(Math.max(t / 0.8, 0), 1);
+      elHeader.style.opacity = tHead;
+      elHeader.style.transform = `translateY(${lerp(-30, 0, easeOutCubic(tHead))}px)`;
+
+      // 2. Hero Card (0.6s -> 1.8s)
+      const tHero = Math.min(Math.max((t - 0.6) / 1.0, 0), 1);
+      elHero.style.opacity = tHero;
+      const heroScale = lerp(0.88, 1.0, easeOutBack(tHero));
+      elHero.style.transform = `scale(${heroScale})`;
+
+      // 3. Points Counter Roll (1.6s -> 3.5s)
+      const tPts = Math.min(Math.max((t - 1.6) / 1.8, 0), 1);
+      const currPoints = Math.round(lerp(0, points, easeOutCubic(tPts)));
+      elPointsVal.textContent = currPoints.toLocaleString("en-IN");
+
+      // 4. Metric Cards Sequential Flip (3.0s -> 6.5s)
+      const animateCard = (el, valEl, targetVal, startSec) => {
+        const prog = Math.min(Math.max((t - startSec) / 0.8, 0), 1);
+        el.style.opacity = prog;
+        el.style.transform = `translateY(${lerp(30, 0, easeOutBack(prog))}px)`;
+        valEl.textContent = Math.round(lerp(0, targetVal, easeOutCubic(prog)));
+      };
+
+      animateCard(elMCalls, elValCalls, calls, 3.0);
+      animateCard(elMConnected, elValConnected, connected, 3.8);
+      animateCard(elMQuotes, elValQuotes, quotes, 4.6);
+      animateCard(elMBookings, elValBookings, bookings, 5.4);
+
+      // 5. Confetti explosion around rank reveal (2.2s -> 6.0s)
+      ctx.clearRect(0, 0, 1080, 1920);
+      if (t >= 2.2 && t <= 7.0) {
+        const tConf = t - 2.2;
+        particles.forEach((p) => {
+          const px = p.x + p.vx * tConf * 40;
+          const py = p.y + p.vy * tConf * 35 + 0.5 * p.gravity * Math.pow(tConf * 30, 2);
+          const rot = p.rot + p.vrot * tConf * 30;
+          const alpha = Math.max(0, 1 - (tConf / 4.5));
+          if (alpha > 0 && py < 1920) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(rot);
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = alpha;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          }
+        });
+      }
+
+      // 6. Dynamic Word Subtitles
+      if (words.length > 0) {
+        // Group words into lines of ~6-8 words or sentence windows
+        // Find current word index
+        let curIdx = -1;
+        for (let i = 0; i < words.length; i++) {
+          if (t >= words[i].start && t <= words[i].end + 0.15) {
+            curIdx = i;
+            break;
+          }
+        }
+        if (curIdx === -1) {
+          // Check if before first word or after last word
+          for (let i = 0; i < words.length; i++) {
+            if (words[i].start > t) {
+              curIdx = Math.max(0, i - 1);
+              break;
+            }
+          }
+          if (curIdx === -1 && words.length > 0) curIdx = words.length - 1;
+        }
+
+        // Show window of words around current
+        const winStart = Math.max(0, curIdx - 3);
+        const winEnd = Math.min(words.length, winStart + 7);
+        const slice = words.slice(winStart, winEnd);
+
+        elCaption.innerHTML = slice.map((w, idx) => {
+          const globalIdx = winStart + idx;
+          const isAct = t >= w.start && t <= w.end + 0.15;
+          const isPast = t > w.end + 0.15;
+          const cls = isAct ? "active" : isPast ? "past" : "";
+          return `<span class="caption-word ${cls}">${w.word}</span>`;
+        }).join(" ");
+      }
+
+      // 7. Audio Wave Bars
+      const bars = document.querySelectorAll(".bar");
+      bars.forEach((b, i) => {
+        const h = 10 + 26 * Math.abs(Math.sin(t * 8 + i * 0.7));
+        b.style.height = `${h}px`;
+      });
+    };
+
+    // Initialize to frame 0
+    window.seek(0);
+  </script>
+</body>
+</html>
+

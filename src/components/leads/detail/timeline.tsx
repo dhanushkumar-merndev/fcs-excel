@@ -1,6 +1,7 @@
 import {
   ArrowRightLeft,
   BadgeCheck,
+  Bot,
   ChefHat,
   CircleCheckBig,
   IndianRupee,
@@ -24,6 +25,7 @@ import { formatCalendarDate, formatDateTime, formatDue, formatINR, timeAgo } fro
 import { PAYMENT_KINDS, callOutcomeLabel, guestRangeLabel, humanizeCode, serviceTypeLabel } from "@/lib/domain/labels";
 import { phaseLabel, stageLabel } from "@/lib/domain/stages";
 import type { LeadEventRow } from "@/lib/domain/types";
+import { aiOutcomeLabel, formatDuration } from "@/lib/voice/map";
 
 type Event = LeadEventRow & { actor: { full_name: string } | null };
 
@@ -100,6 +102,16 @@ function describe(e: Event): { icon: ReactNode; title: ReactNode; detail?: React
       return { icon: <Phone />, title: "Tapped Call", detail: "Dial attempt only — not a logged call." };
     case "call_logged":
       return { icon: <PhoneCall />, title: `Logged call: ${callOutcomeLabel(s("outcome"))}`, detail: s("note") || undefined };
+    case "ai_call": {
+      const reached = p.call_outcome === "connected" || p.call_outcome === "callback_requested";
+      const label = aiOutcomeLabel({ status: reached || p.call_outcome === "wrong_number" ? "done" : "no_answer", outcome: s("outcome") || null });
+      const duration = formatDuration(typeof p.duration_seconds === "number" ? p.duration_seconds : null);
+      return {
+        icon: <Bot />,
+        title: `AI call${Number(p.attempt) > 1 ? ` (attempt ${s("attempt")})` : ""}: ${label}${duration && reached ? ` · ${duration}` : ""}`,
+        detail: s("summary") || (!reached && p.final ? "No more AI attempts on this lead." : undefined),
+      };
+    }
     case "note_added":
       return { icon: <StickyNote />, title: "Added a note", detail: s("excerpt") || undefined };
     case "note_edited":
@@ -180,7 +192,7 @@ export function Timeline({ events }: { events: Event[] }) {
               <p className="text-sm text-fg">{d.title}</p>
               {d.detail ? <div className="mt-0.5 text-[13px] break-words whitespace-pre-line text-fg-muted">{d.detail}</div> : null}
               <p className="mt-1 text-xs text-fg-subtle">
-                {e.actor?.full_name ?? "System"} · <time dateTime={e.created_at} title={formatDateTime(e.created_at)}>{formatDateTime(e.created_at)}</time>
+                {e.actor?.full_name ?? (e.event_type === "ai_call" ? "AI agent" : "System")} · <time dateTime={e.created_at} title={formatDateTime(e.created_at)}>{formatDateTime(e.created_at)}</time>
                 <span className="hidden sm:inline"> · {timeAgo(e.created_at)}</span>
               </p>
             </div>

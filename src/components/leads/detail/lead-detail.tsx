@@ -38,7 +38,9 @@ import { LeadActionsProvider, useLeadActions } from "../lead-actions";
 import { DeskCard } from "../pipeline/desk-card";
 import type { DeskMember } from "../pipeline/handoff-sheet";
 import { StageSheet } from "../stage-sheet";
-import { EditDetailsSheet } from "./edit-details-sheet";
+import type { AiLead, Suggestion } from "@/lib/voice/map";
+import { AiCalls } from "./ai-calls";
+import { EditDetailsSheet, type DetailsPrefill } from "./edit-details-sheet";
 import { FollowUpList } from "./follow-up-list";
 import { NotesList } from "./notes-list";
 import { RelatedEnquiries } from "./related";
@@ -65,6 +67,12 @@ function Detail({ detail, staff, settings, manager, deskMembers }: Props & { man
   const [tab, setTab] = useState<Tab>("activity");
   const [stageOpen, setStageOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [prefill, setPrefill] = useState<DetailsPrefill | null>(null);
+  const openEdit = (values: DetailsPrefill | null = null) => {
+    setPrefill(values);
+    setEditOpen(true);
+  };
+  const applyAi = (suggestions: Suggestion[]) => openEdit(Object.fromEntries(suggestions.map((s) => [s.field, s.value])) as DetailsPrefill);
 
   const pending = followUps.filter((f) => f.status === "pending");
   const nextFollowUp = pending[0] ?? null;
@@ -154,7 +162,7 @@ function Detail({ detail, staff, settings, manager, deskMembers }: Props & { man
         <InlineAlert tone="warning" className="mb-4" title="Needs review">
           {lead.review_flags.map(reviewFlagLabel).join(" · ")}
           {lead.event_date_status === "needs_review" && lead.event_date_raw ? ` — original date text: “${lead.event_date_raw}”. ` : ". "}
-          <button type="button" className="font-medium underline underline-offset-2" onClick={() => setEditOpen(true)}>
+          <button type="button" className="font-medium underline underline-offset-2" onClick={() => openEdit()}>
             Update details
           </button>
         </InlineAlert>
@@ -207,8 +215,10 @@ function Detail({ detail, staff, settings, manager, deskMembers }: Props & { man
             pipelineOn={pipelineOn}
             members={deskMembers}
             pendingFollowUps={pending.length}
-            onEditDetails={() => setEditOpen(true)}
+            onEditDetails={() => openEdit()}
           />
+
+          {detail.aiCalls.length ? <AiCalls calls={detail.aiCalls} lead={lead as unknown as Partial<AiLead>} onApply={applyAi} /> : null}
 
           {/* Event facts */}
           <Card>
@@ -220,7 +230,7 @@ function Detail({ detail, staff, settings, manager, deskMembers }: Props & { man
                     <FileText /> Quotation
                   </Link>
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => setEditOpen(true)}>
+                <Button variant="ghost" size="sm" onClick={() => openEdit()}>
                   <Pencil /> Edit details
                 </Button>
               </div>
@@ -344,7 +354,7 @@ function Detail({ detail, staff, settings, manager, deskMembers }: Props & { man
         unqualifiedReasons={settings?.unqualified_reasons ?? []}
         allowedStages={pipelineOn ? stagesForPhase(lead.phase) : undefined}
       />
-      <EditDetailsSheet lead={lead} open={editOpen} onOpenChange={setEditOpen} />
+      <EditDetailsSheet lead={lead} open={editOpen} onOpenChange={setEditOpen} prefill={prefill} />
       {nextFollowUp && followUpState(nextFollowUp.due_at) === "overdue" ? (
         <span className="sr-only" role="status">
           Follow-up overdue since {formatDue(nextFollowUp.due_at)}

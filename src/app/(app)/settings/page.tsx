@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageContainer, PageHeader } from "@/components/shell/page";
+import { AiCallingSettings } from "@/components/team/ai-calling-settings";
 import { SettingsForm } from "@/components/team/settings-form";
 import { Skeleton } from "@/components/ui/card";
 import { PermissionDenied } from "@/components/ui/states";
 import { getCurrentStaff } from "@/lib/auth/dal";
-import { getSettings } from "@/lib/leads/queries";
+import { getAiDialers, getSettings } from "@/lib/leads/queries";
+import { voiceConfig } from "@/lib/voice/client";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -23,5 +25,11 @@ export default function SettingsPage() {
 async function Content() {
   const staff = await getCurrentStaff();
   if (staff.role !== "admin") return <PermissionDenied description="Only an admin can change business settings." />;
-  return <SettingsForm settings={await getSettings()} />;
+  const [settings, dialers] = await Promise.all([getSettings(), getAiDialers()]);
+  return (
+    <>
+      <SettingsForm settings={settings} />
+      <AiCallingSettings settings={settings} dialers={dialers} configured={voiceConfig() !== null} />
+    </>
+  );
 }
