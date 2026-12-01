@@ -184,6 +184,13 @@ export type AiDesk = {
   })[];
 };
 
+/** A BDE 1 person's own AI calling switch. */
+export async function getOwnAiDialer(staffId: string): Promise<{ enabled: boolean }> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("ai_dialers").select("enabled").eq("profile_id", staffId).maybeSingle();
+  return { enabled: Boolean(data?.enabled) };
+}
+
 /** The AI calling card on a BDE 1 person's home page. */
 export async function getAiDesk(staffId: string, dayStartIso: string): Promise<AiDesk> {
   const supabase = await createClient();

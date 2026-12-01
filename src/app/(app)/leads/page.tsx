@@ -5,7 +5,7 @@ import { LeadsSkeleton } from "@/components/leads/leads-skeleton";
 import { getCurrentStaff } from "@/lib/auth/dal";
 import { can } from "@/lib/domain/permissions";
 import { parseListState } from "@/lib/leads/filters";
-import { getFilterOptions, getSettings, getWorkload, listLeads } from "@/lib/leads/queries";
+import { getFilterOptions, getOwnAiDialer, getSettings, getWorkload, listLeads } from "@/lib/leads/queries";
 
 export const metadata: Metadata = { title: "Leads" };
 
@@ -28,6 +28,8 @@ async function LeadsContent({ searchParams }: { searchParams: PageProps<"/leads"
     manager ? getWorkload() : Promise.resolve([]),
     getSettings(),
   ]);
+  // BDE 1: their own AI calling switch, once an admin has allowed AI calling.
+  const aiDialer = staff.desk === "lead_desk" && settings?.ai_calling_enabled ? await getOwnAiDialer(staff.id) : null;
   return (
     <LeadsBrowser
       staff={staff}
@@ -37,6 +39,7 @@ async function LeadsContent({ searchParams }: { searchParams: PageProps<"/leads"
       options={options}
       workload={workload}
       canExport={can(staff.role, "export", { salespersonExportEnabled: settings?.salesperson_export_enabled })}
+      aiDialer={aiDialer}
     />
   );
 }

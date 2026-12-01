@@ -13,6 +13,7 @@ import type { LeadWithOwner, Staff, WorkloadRow } from "@/lib/domain/types";
 import { activeFilterCount, parseExplicitFilters, SORTS, toRpcFilters, VIEWS, type ListState, type SortKey, type ViewKey } from "@/lib/leads/filters";
 import type { FilterOptions } from "@/lib/leads/queries";
 import { cn, formatCount } from "@/lib/utils";
+import { AiDialerSwitch } from "./ai-dialer-switch";
 import { FilterChips, FiltersSheet } from "./filters-sheet";
 import { LeadActionsProvider, useLeadActions } from "./lead-actions";
 import { LeadCard } from "./lead-card";
@@ -27,6 +28,8 @@ export function LeadsBrowser(props: {
   options: FilterOptions;
   workload: WorkloadRow[];
   canExport: boolean;
+  /** BDE 1 with AI calling allowed: their own switch's state. */
+  aiDialer?: { enabled: boolean } | null;
 }) {
   const manager = props.staff.role !== "salesperson";
   return (
@@ -44,6 +47,7 @@ function Browser({
   options,
   workload,
   canExport,
+  aiDialer,
   manager,
 }: Parameters<typeof LeadsBrowser>[0] & { manager: boolean }) {
   const router = useRouter();
@@ -111,6 +115,7 @@ function Browser({
         }
         actions={
           <>
+            {aiDialer ? <AiDialerSwitch enabled={aiDialer.enabled} /> : null}
             {canExport ? (
               <Menu>
                 <MenuTrigger className={buttonVariants({ variant: "secondary", size: "md" })}>
