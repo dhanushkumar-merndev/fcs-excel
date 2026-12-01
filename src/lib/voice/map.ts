@@ -107,6 +107,7 @@ export function callFacts(lead: AiLead): string {
     known.length ? `From the form we know ${known.join("; ")}. Confirm these briefly.` : "The form told us nothing about the event yet.",
     "Find out what is still missing: the occasion, the event date, how many guests, the location, whether they want a chef at their place or full catering, veg or non-veg, and their budget.",
     "If they are interested, tell them our team will send the quote on WhatsApp and call them back. If now is a bad time, ask when to call back.",
+    "Language: speak English. The only other languages you may use are Hindi (hi-IN) and Kannada (kn-IN): switch with the switch_language tool only when the customer asks for one of them or clearly cannot follow English. Never switch to any other language; if asked, say politely that you can talk in English, Hindi or Kannada. If the customer asks for English at any point, call switch_language with en-IN straight away and reply in English. Ignore background voices.",
   ].join("\n");
 }
 

@@ -176,7 +176,14 @@ describe("callbacks", () => {
     expect(l.stage).toBe("contacted");
     expect(l.first_call_logged_at).not.toBeNull();
     const notes = await db.query<Row>(`select body from public.lead_notes where lead_id = $1`, [id]);
-    expect(notes.rows.map((n) => n.body)).toEqual(["AI call summary: Wants a chef for 20 people on Saturday."]);
+    expect(notes.rows.map((n) => n.body)).toEqual([
+      "AI call summary: Wants a chef for 20 people on Saturday.\n\nPromised on the call: our team sends the quote on WhatsApp and calls back.",
+    ]);
+    // Interested: the owner gets the promised WhatsApp quote and call back as a follow-up.
+    const fus = await db.query<Row>(`select assignee_id, purpose, status from public.follow_ups where lead_id = $1`, [id]);
+    expect(fus.rows).toEqual([
+      { assignee_id: BDE1, purpose: "Send the quote on WhatsApp and call back: the AI promised it on the call", status: "pending" },
+    ]);
     const notifications = await db.query<Row>(`select recipient_id, type from public.notifications where lead_id = $1 and type = 'ai_call'`, [id]);
     expect(notifications.rows).toEqual([{ recipient_id: BDE1, type: "ai_call" }]);
     const events = await db.query<Row>(`select event_type from public.lead_events where lead_id = $1 and event_type = 'ai_call'`, [id]);
@@ -184,6 +191,33 @@ describe("callbacks", () => {
     // Not a call log: the leaderboard and reports keep counting people's own calls.
     expect((await db.query(`select 1 from public.call_logs where lead_id = $1`, [id])).rows).toHaveLength(0);
     expect(await claim()).toEqual([]);
+  });
+
+  it("an 'ended' report before the result of a picked-up call keeps the result", async () => {
+    await setup();
+    const id = await newLead(BDE1);
+    await rpc(BDE1, "set_ai_dialer", { p_enabled: true });
+    const [c] = await claim();
+    await service("ai_call_placed", { p_id: c.id, p_voice_call_id: randomUUID() });
+    await service("ai_call_event", { p_id: c.id, p_token: c.context_token, p_event: "answered" });
+    // The backend can say "ended" (COMPLETED) a moment before the full result.
+    expect(
+      await service("ai_call_event", { p_id: c.id, p_token: c.context_token, p_event: "ended", p_payload: { status: "completed", duration_seconds: 145 } }),
+    ).toMatchObject({ awaiting_result: true });
+    expect(await aiCall(c.id)).toMatchObject({ status: "in_call", result_at: null });
+    expect(await result(c, "ANSWERED_QUALIFIED")).toMatchObject({ call_outcome: "connected" });
+    expect(await aiCall(c.id)).toMatchObject({ status: "done", final: true, summary: "Wants a chef for 20 people on Saturday." });
+    expect((await lead(id)).stage).toBe("contacted");
+  });
+
+  it("a paused lead is never claimed", async () => {
+    await setup();
+    const id = await newLead(BDE1);
+    await rpc(BDE1, "set_ai_dialer", { p_enabled: true });
+    await rpc(BDE1, "set_lead_ai_calls", { p_lead_id: id, p_paused: true });
+    expect(await claim()).toEqual([]);
+    await rpc(BDE1, "set_lead_ai_calls", { p_lead_id: id, p_paused: false });
+    expect(await claim()).toHaveLength(1);
   });
 
   it("a connected AI call satisfies the BDE 2 push check", async () => {

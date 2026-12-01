@@ -66,7 +66,9 @@ async function place(admin: SupabaseClient, cfg: VoiceConfig, c: Claimed): Promi
     lead_name: c.lead.customer_name.trim() || "there",
     ...(cfg.agentId ? { agent_id: cfg.agentId } : {}),
     system_prompt: callFacts(c.lead),
-    language: "auto",
+    // English to start: auto-detection switched calls to Tamil on background chatter and then
+    // locked speech recognition to it. The agent still switches when the customer asks.
+    language: "en-IN",
     crm: { call_id: c.id, context_token: c.context_token },
     extract_fields: EXTRACT_FIELDS,
   };
