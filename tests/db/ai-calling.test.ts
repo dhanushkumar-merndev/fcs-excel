@@ -210,6 +210,20 @@ describe("callbacks", () => {
     expect((await lead(id)).stage).toBe("contacted");
   });
 
+  it("testing allowlist: only listed people can switch on or be dialled", async () => {
+    await setup();
+    await newLead(BDE1);
+    await rpc(BDE1, "set_ai_dialer", { p_enabled: true });
+    await db.query(`update public.business_settings set ai_dialer_allowlist = array[gen_random_uuid()] where id = 1`);
+    // Already on, but no longer listed: never dialled.
+    expect(await claim()).toEqual([]);
+    await rpc(BDE1, "set_ai_dialer", { p_enabled: false });
+    await expect(rpc(BDE1, "set_ai_dialer", { p_enabled: true })).rejects.toThrow(/being tested/);
+    await db.query(`update public.business_settings set ai_dialer_allowlist = array[$1::uuid] where id = 1`, [BDE1]);
+    await rpc(BDE1, "set_ai_dialer", { p_enabled: true });
+    expect(await claim()).toHaveLength(1);
+  });
+
   it("a paused lead is never claimed", async () => {
     await setup();
     const id = await newLead(BDE1);

@@ -29,7 +29,8 @@ async function LeadsContent({ searchParams }: { searchParams: PageProps<"/leads"
     getSettings(),
   ]);
   // BDE 1: their own AI calling switch, once an admin has allowed AI calling.
-  const aiDialer = staff.desk === "lead_desk" && settings?.ai_calling_enabled ? await getOwnAiDialer(staff.id) : null;
+  const aiAllowed = !settings?.ai_dialer_allowlist || settings.ai_dialer_allowlist.includes(staff.id);
+  const aiDialer = staff.desk === "lead_desk" && settings?.ai_calling_enabled && aiAllowed ? await getOwnAiDialer(staff.id) : null;
   return (
     <LeadsBrowser
       staff={staff}

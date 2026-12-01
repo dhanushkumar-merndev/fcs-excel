@@ -117,7 +117,9 @@ export async function SalesHome({ staff }: { staff: Staff }) {
   const firstName = staff.fullName.split(" ")[0];
 
   // BDE 1: the AI caller, once an admin has switched AI calling on.
-  const aiDesk = staff.desk === "lead_desk" && settings?.ai_calling_enabled ? await getAiDesk(staff.id, istToInstant(today).toISOString()) : null;
+  const aiAllowed = !settings?.ai_dialer_allowlist || settings.ai_dialer_allowlist.includes(staff.id);
+  const aiDesk =
+    staff.desk === "lead_desk" && settings?.ai_calling_enabled && aiAllowed ? await getAiDesk(staff.id, istToInstant(today).toISOString()) : null;
 
   const banner = (
     <>

@@ -179,6 +179,8 @@ export type BusinessSettings = {
   ai_max_parallel_per_person: number;
   ai_max_attempts: number;
   ai_retry_gap_minutes: number;
+  /** Testing: only these people may have AI calling on (null: every BDE 1 person). */
+  ai_dialer_allowlist: string[] | null;
   lost_reasons: string[];
   unqualified_reasons: string[];
   updated_at: string;

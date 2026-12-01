@@ -103,9 +103,14 @@ export function AiCallingSettings({ settings, dialers, configured }: { settings:
 
           <div className="border-t border-line pt-4">
             <p className="mb-2 text-sm font-medium">BDE 1 people</p>
+            {settings.ai_dialer_allowlist ? (
+              <p className="mb-2 text-[13px] text-fg-muted">Testing: AI calling is open only to the people who can switch it on below. Ask your developer to open it to everyone.</p>
+            ) : null}
             {dialers.length ? (
               <ul className="flex flex-col gap-1.5">
-                {dialers.map((d) => (
+                {dialers.map((d) => {
+                  const allowed = !settings.ai_dialer_allowlist || settings.ai_dialer_allowlist.includes(d.id);
+                  return (
                   <li key={d.id} className={cn("flex min-h-11 items-center gap-3 rounded-xl border border-line px-3 py-2", !d.enabled && "opacity-80")}>
                     <Avatar name={d.full_name} />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{d.full_name}</span>
@@ -115,13 +120,14 @@ export function AiCallingSettings({ settings, dialers, configured }: { settings:
                       size="sm"
                       variant={d.enabled ? "secondary" : "ghost"}
                       loading={busy === d.id}
-                      disabled={!settings.ai_calling_enabled && !d.enabled}
+                      disabled={(!settings.ai_calling_enabled || !allowed) && !d.enabled}
                       onClick={() => void toggle(d)}
                     >
-                      {d.enabled ? "On · switch off" : "Off · switch on"}
+                      {d.enabled ? "On · switch off" : allowed ? "Off · switch on" : "Testing · not open"}
                     </Button>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             ) : (
               <p className="text-sm text-fg-muted">Nobody is on BDE 1 yet. Put people on desks on the Team page.</p>
