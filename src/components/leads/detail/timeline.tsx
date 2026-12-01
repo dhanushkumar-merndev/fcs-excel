@@ -112,6 +112,10 @@ function describe(e: Event): { icon: ReactNode; title: ReactNode; detail?: React
         detail: s("summary") || (!reached && p.final ? "No more AI attempts on this lead." : undefined),
       };
     }
+    case "ai_calls_paused":
+      return { icon: <Bot />, title: "Stopped AI calls for this lead" };
+    case "ai_calls_resumed":
+      return { icon: <Bot />, title: "Allowed AI calls for this lead again" };
     case "note_added":
       return { icon: <StickyNote />, title: "Added a note", detail: s("excerpt") || undefined };
     case "note_edited":

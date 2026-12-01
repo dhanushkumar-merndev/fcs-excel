@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, Check, ChefHat, CircleCheckBig, Handshake, IndianRupee, MoveRight, Shuffle } from "lucide-react";
+import { ArrowRight, BadgeCheck, Bot, Check, ChefHat, CircleCheckBig, Handshake, IndianRupee, MoveRight, Shuffle } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { setLeadAiCalls } from "@/actions/ai-calling";
 import { opsUpdate } from "@/actions/pipeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ export function DeskCard({
   members,
   pendingFollowUps,
   onEditDetails,
+  aiCallingOn = false,
 }: {
   detail: LeadDetail;
   manager: boolean;
@@ -75,12 +77,15 @@ export function DeskCard({
   members?: DeskMember[];
   pendingFollowUps: number;
   onEditDetails: () => void;
+  /** AI calling is switched on for the business (Settings). */
+  aiCallingOn?: boolean;
 }) {
   const { lead, payments, handoffs, events } = detail;
   const run = useRunAction();
   const [ackId, rotateAck] = useRequestId();
   const [open, setOpen] = useState<Open>(null);
   const [acking, setAcking] = useState(false);
+  const [aiSaving, setAiSaving] = useState(false);
   const close = (next: boolean) => !next && setOpen(null);
 
   const phase = lead.phase as Phase;
@@ -93,6 +98,15 @@ export function DeskCard({
   const rank = PHASES.findIndex((p) => p.value === phase);
   const canTakePayment = !lost && (phase === "closing" || phase === "operations" || booked);
   const inOps = booked && phase === "operations";
+
+  const aiPaused = Boolean(lead.ai_calls_paused);
+  async function toggleAi() {
+    setAiSaving(true);
+    await run(() => setLeadAiCalls({ leadId: lead.id, paused: !aiPaused }), {
+      success: aiPaused ? "AI calls allowed for this lead" : "AI calls stopped for this lead",
+    });
+    setAiSaving(false);
+  }
 
   async function acknowledge() {
     setAcking(true);
@@ -167,6 +181,23 @@ export function DeskCard({
                 </Button>
               </>
             ) : null}
+          </div>
+        ) : null}
+        {/* AI calls for this lead (BDE 1) */}
+        {aiCallingOn && phase === "lead_desk" && !closed ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line px-3 py-2.5">
+            <Bot className="size-4 shrink-0 text-fg-muted" />
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="font-medium">AI calls: {aiPaused ? "stopped" : "on"}</span>
+              <span className="block text-[13px] text-fg-muted">
+                {aiPaused
+                  ? "The AI won't call this lead. Calls already running finish."
+                  : "The AI may call this lead while it is New or Contact Attempted and its owner's AI calling is on."}
+              </span>
+            </p>
+            <Button size="sm" variant={aiPaused ? "secondary" : "ghost"} onClick={() => void toggleAi()} loading={aiSaving}>
+              {aiPaused ? "Allow AI calls" : "Stop AI calls"}
+            </Button>
           </div>
         ) : null}
         {!closed && !pipelineOn ? (

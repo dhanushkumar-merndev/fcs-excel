@@ -33,6 +33,17 @@ export async function setAiDialer(input: { enabled: boolean; profileId?: string 
   return ok({ enabled: parsed.data.enabled, configured: Boolean(cfg) });
 }
 
+/** Stop AI calls for one lead, or allow them again. Anyone who can open the lead may. */
+export async function setLeadAiCalls(input: { leadId: string; paused: boolean }): Promise<ActionResult<{ paused: boolean }>> {
+  const parsed = z.object({ leadId: z.string().uuid(), paused: z.boolean() }).safeParse(input);
+  if (!parsed.success) return invalid("Check the lead and try again.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_lead_ai_calls", { p_lead_id: parsed.data.leadId, p_paused: parsed.data.paused });
+  if (error) return fromDbError(error);
+  refresh();
+  return ok({ paused: parsed.data.paused });
+}
+
 const settingsSchema = z.object({
   ai_calling_enabled: z.boolean(),
   ai_max_parallel_total: z.coerce.number().int().min(1, "Allow at least 1 call at once.").max(50, "At most 50 calls at once."),

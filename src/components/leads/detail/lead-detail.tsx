@@ -216,6 +216,7 @@ function Detail({ detail, staff, settings, manager, deskMembers }: Props & { man
             members={deskMembers}
             pendingFollowUps={pending.length}
             onEditDetails={() => openEdit()}
+            aiCallingOn={Boolean(settings?.ai_calling_enabled)}
           />
 
           {detail.aiCalls.length ? <AiCalls calls={detail.aiCalls} lead={lead as unknown as Partial<AiLead>} onApply={applyAi} /> : null}

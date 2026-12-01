@@ -203,13 +203,15 @@ export async function getAiDesk(staffId: string, dayStartIso: string): Promise<A
       .select("id", { count: "exact", head: true })
       .eq("owner_id", staffId)
       .eq("phase", "lead_desk")
+      .eq("ai_calls_paused", false)
       .in("stage", ["new", "contact_attempted"]),
     supabase
       .from("ai_calls")
-      .select("lead_id, lead:leads!inner(owner_id, phase, stage)")
+      .select("lead_id, lead:leads!inner(owner_id, phase, stage, ai_calls_paused)")
       .eq("final", true)
       .eq("lead.owner_id", staffId)
       .eq("lead.phase", "lead_desk")
+      .eq("lead.ai_calls_paused", false)
       .in("lead.stage", ["new", "contact_attempted"])
       .limit(5000),
   ]);
