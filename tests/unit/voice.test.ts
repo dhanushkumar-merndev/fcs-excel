@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiOutcomeLabel, aiOutcomeTone, callFacts, formatDuration, suggestedDetails, type AiLead } from "@/lib/voice/map";
+import { aiOutcomeLabel, aiOutcomeTone, callFacts, EXTRACT_FIELDS, formatDuration, suggestedDetails, type AiLead } from "@/lib/voice/map";
 import { signBody, verifySignature } from "@/lib/voice/signature";
 
 const lead: AiLead = {
@@ -82,5 +82,15 @@ describe("labels", () => {
     expect(aiOutcomeTone({ status: "done", outcome: "CALLBACK_REQUESTED" })).toBe("good");
     expect(formatDuration(64)).toBe("1m 04s");
     expect(formatDuration(9)).toBe("9s");
+  });
+});
+
+describe("extract fields", () => {
+  it("fit the voice API's limits (a longer description makes every call fail)", () => {
+    for (const f of EXTRACT_FIELDS) {
+      expect(f.description.length, f.key).toBeLessThanOrEqual(300);
+      expect(f.label.length, f.key).toBeLessThanOrEqual(80);
+      if ("options" in f) expect(f.options.length, f.key).toBeLessThanOrEqual(20);
+    }
   });
 });
