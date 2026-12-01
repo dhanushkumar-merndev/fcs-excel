@@ -41,6 +41,7 @@ async function LeadsContent({ searchParams }: { searchParams: PageProps<"/leads"
       workload={workload}
       canExport={can(staff.role, "export", { salespersonExportEnabled: settings?.salesperson_export_enabled })}
       aiDialer={aiDialer}
+      aiCallingOn={Boolean(settings?.ai_calling_enabled)}
     />
   );
 }

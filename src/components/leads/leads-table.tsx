@@ -13,7 +13,7 @@ import type { LeadWithOwner } from "@/lib/domain/types";
 import { useLocalStorageState } from "@/lib/hooks";
 import type { ListState, SortKey } from "@/lib/leads/filters";
 import { cn } from "@/lib/utils";
-import { FollowUpBadge, PriorityMark, StageBadge } from "./badges";
+import { AiLiveTag, FollowUpBadge, PriorityMark, StageBadge } from "./badges";
 
 type ColumnKey =
   | "stage" | "owner" | "event" | "occasion" | "guests" | "menu" | "follow_up" | "source" | "campaign" | "acquired" | "imported" | "activity" | "number";
@@ -193,9 +193,12 @@ export function LeadsTable({
                     <Checkbox aria-label={`Select ${lead.customer_name}`} checked={checked} onChange={() => onToggle(lead.id)} />
                   </td>
                   <td className="max-w-64 py-3 pr-3">
-                    <a href={`/leads/${lead.id}`} onClick={(e) => e.preventDefault()} className="block truncate font-medium text-fg" tabIndex={-1}>
-                      {lead.customer_name}
-                    </a>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <a href={`/leads/${lead.id}`} onClick={(e) => e.preventDefault()} className="block truncate font-medium text-fg" tabIndex={-1}>
+                        {lead.customer_name}
+                      </a>
+                      {lead.ai_live ? <AiLiveTag status={lead.ai_live} /> : null}
+                    </span>
                     <span className="flex items-center gap-2 text-xs text-fg-subtle">
                       <span className="tabular">{formatPhone(lead.phone_e164)}</span>
                       <PriorityMark priority={lead.priority} />

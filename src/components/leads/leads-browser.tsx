@@ -31,6 +31,8 @@ export function LeadsBrowser(props: {
   canExport: boolean;
   /** BDE 1 with AI calling allowed: their own switch's state. */
   aiDialer?: { enabled: boolean } | null;
+  /** AI calling is switched on for the business: keep the "AI calling…" tags fresh. */
+  aiCallingOn?: boolean;
 }) {
   const manager = props.staff.role !== "salesperson";
   return (
@@ -49,9 +51,20 @@ function Browser({
   workload,
   canExport,
   aiDialer,
+  aiCallingOn,
   manager,
 }: Parameters<typeof LeadsBrowser>[0] & { manager: boolean }) {
   const router = useRouter();
+  // While AI calling is on, re-read the page now and then so "AI calling…" tags appear and clear:
+  // every 10 s while a call on this page is live, otherwise every 30 s, only while the tab is visible.
+  const aiLive = rows.some((r) => r.ai_live);
+  useEffect(() => {
+    if (!aiCallingOn) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, aiLive ? 10_000 : 30_000);
+    return () => window.clearInterval(id);
+  }, [aiCallingOn, aiLive, router]);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();

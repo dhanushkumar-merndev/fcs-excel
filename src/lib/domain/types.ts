@@ -87,7 +87,11 @@ export type LeadRow = {
   version: number;
 };
 
-export type LeadWithOwner = LeadRow & { owner: { id: string; full_name: string } | null };
+export type LeadWithOwner = LeadRow & {
+  owner: { id: string; full_name: string } | null;
+  /** Leads list only: the AI agent is dialling or talking to this lead right now. */
+  ai_live?: "dialing" | "in_call" | null;
+};
 
 export type FollowUpRow = {
   id: string;

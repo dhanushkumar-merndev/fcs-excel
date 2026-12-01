@@ -65,6 +65,16 @@ export function ReviewBadges({ flags }: { flags: string[] }) {
   );
 }
 
+/** The AI agent is dialling or talking to this lead right now. */
+export function AiLiveTag({ status }: { status: "dialing" | "in_call" }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tint-violet px-2 py-0.5 text-[11px] font-medium text-tint-violet-fg">
+      <span className="size-1.5 animate-pulse rounded-full bg-current motion-reduce:animate-none" aria-hidden />
+      {status === "in_call" ? "AI on call" : "AI calling…"}
+    </span>
+  );
+}
+
 export function PriorityMark({ priority }: { priority: string }) {
   if (priority !== "high") return null;
   return (

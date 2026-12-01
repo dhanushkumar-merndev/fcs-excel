@@ -6,7 +6,7 @@ import { formatCalendarDate } from "@/lib/domain/format";
 import { guestRangeLabel, humanizeCode } from "@/lib/domain/labels";
 import type { LeadWithOwner } from "@/lib/domain/types";
 import { buttonVariants } from "@/components/ui/button";
-import { FollowUpBadge, PriorityMark, StageBadge } from "./badges";
+import { AiLiveTag, FollowUpBadge, PriorityMark, StageBadge } from "./badges";
 import { CallLink } from "./call-link";
 import { useLeadActions } from "./lead-actions";
 
@@ -19,7 +19,10 @@ export function LeadCard({ lead, showOwner }: { lead: LeadWithOwner; showOwner: 
       <Link href={`/leads/${lead.id}`} className="block px-4 pt-3.5 pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="truncate text-[15px] font-semibold">{lead.customer_name}</h3>
+            <h3 className="flex min-w-0 items-center gap-2 text-[15px] font-semibold">
+              <span className="truncate">{lead.customer_name}</span>
+              {lead.ai_live ? <AiLiveTag status={lead.ai_live} /> : null}
+            </h3>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-fg-muted">
               <span>{humanizeCode(lead.occasion_code)}</span>
               {lead.guest_range ? (

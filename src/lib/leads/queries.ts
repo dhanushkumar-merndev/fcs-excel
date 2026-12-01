@@ -34,7 +34,18 @@ export async function listLeads(state: ListState) {
   if (sort.column !== "lead_number") query = query.order("lead_number", { ascending: false });
   const { data, count, error } = await query.range(from, from + state.size - 1);
   if (error) throw new Error(error.message);
-  return { rows: (data ?? []) as unknown as LeadWithOwner[], total: count ?? 0 };
+  const rows = (data ?? []) as unknown as LeadWithOwner[];
+  // Tag leads the AI agent is calling right now (row security limits it to leads this person sees).
+  if (rows.length) {
+    const { data: live } = await supabase
+      .from("ai_calls")
+      .select("lead_id, status")
+      .in("lead_id", rows.map((r) => r.id))
+      .in("status", ["dialing", "in_call"]);
+    const byLead = new Map((live ?? []).map((c) => [c.lead_id as string, c.status as "dialing" | "in_call"]));
+    for (const r of rows) r.ai_live = byLead.get(r.id) ?? null;
+  }
+  return { rows, total: count ?? 0 };
 }
 
 export async function countLeads(filters: LeadFilters) {
