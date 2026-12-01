@@ -72,7 +72,11 @@ export const EXTRACT_FIELDS = [
     key: "call_outcome",
     label: "Call outcome",
     type: "choice",
-    description: "How the call ended for the sale.",
+    description:
+      "How the call ended for the sale. ANSWERED_QUALIFIED: the customer wants a chef or catering and shared event details (occasion, date, guests, place or menu). " +
+      "CALLBACK_REQUESTED: they said it is not a good time, were busy, said just \"no\" to talking now, or asked to be called later. " +
+      "NOT_INTERESTED: they do not want the service or already arranged it. DO_NOT_CALL: they asked never to be called again. " +
+      "WRONG_NUMBER: not this customer. NO_RESPONSE: nobody spoke. VOICEMAIL: an answering machine. When unsure, never pick ANSWERED_QUALIFIED.",
     options: ["ANSWERED_QUALIFIED", "CALLBACK_REQUESTED", "NOT_INTERESTED", "DO_NOT_CALL", "WRONG_NUMBER", "NO_RESPONSE", "VOICEMAIL"],
   },
   { key: "occasion", label: "Occasion", type: "text", description: "What the event is, e.g. birthday, house party, wedding." },

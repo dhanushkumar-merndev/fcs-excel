@@ -224,6 +224,20 @@ describe("callbacks", () => {
     expect(await claim()).toHaveLength(1);
   });
 
+  it("'interested' with no event details is saved as a call-back request, without the quote promise", async () => {
+    await setup();
+    const id = await newLead(BDE1);
+    await rpc(BDE1, "set_ai_dialer", { p_enabled: true });
+    const [c] = await claim();
+    await service("ai_call_placed", { p_id: c.id, p_voice_call_id: randomUUID() });
+    expect(await result(c, "ANSWERED_QUALIFIED", { answers: {}, summary: "Said it was not a good time." })).toMatchObject({ call_outcome: "callback_requested" });
+    expect(await aiCall(c.id)).toMatchObject({ outcome: "CALLBACK_REQUESTED", status: "done", final: true });
+    const fus = await db.query<Row>(`select purpose from public.follow_ups where lead_id = $1`, [id]);
+    expect(fus.rows.map((f) => f.purpose)).not.toContain("Send the quote on WhatsApp and call back: the AI promised it on the call");
+    const notes = await db.query<Row>(`select body from public.lead_notes where lead_id = $1`, [id]);
+    expect(notes.rows.map((n) => n.body)).toEqual(["AI call summary: Said it was not a good time."]);
+  });
+
   it("a paused lead is never claimed", async () => {
     await setup();
     const id = await newLead(BDE1);
