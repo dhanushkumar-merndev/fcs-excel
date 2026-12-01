@@ -352,3 +352,21 @@ export async function cancelFollowUp(input: { requestId: string; id: string; ver
   const v = parsed.data;
   return call("cancel_follow_up", { p_request_id: v.requestId, p_follow_up_id: v.id, p_expected_version: v.version, p_reason: v.reason });
 }
+
+const archiveSchema = z.object({
+  leadIds: z.array(uuid).min(1, "Select at least one lead.").max(1000, "Archive at most 1,000 leads at a time."),
+  reason: optionalText(300),
+});
+
+/** Admin: archive leads. They disappear for everyone until restored; nothing is deleted. */
+export async function archiveLeads(input: z.input<typeof archiveSchema>): Promise<ActionResult<{ archived: number }>> {
+  const parsed = archiveSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  return call("archive_leads", { p_lead_ids: parsed.data.leadIds, p_reason: parsed.data.reason || null });
+}
+
+/** Admin: bring an archived lead back exactly as it was. */
+export async function restoreLead(leadId: string): Promise<ActionResult<{ restored: boolean }>> {
+  if (!uuid.safeParse(leadId).success) return invalid("Choose a lead.");
+  return call("restore_lead", { p_lead_id: leadId });
+}

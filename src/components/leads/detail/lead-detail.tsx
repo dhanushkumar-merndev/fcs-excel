@@ -20,6 +20,7 @@ import {
   IndianRupee,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { PageContainer } from "@/components/shell/page";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -34,6 +35,7 @@ import type { LeadDetail } from "@/lib/leads/queries";
 import { cn } from "@/lib/utils";
 import { FollowUpBadge, PriorityMark, StageBadge, followUpState } from "../badges";
 import { CallLink, CopyPhoneButton } from "../call-link";
+import { ArchiveLeadsButton } from "../archive-leads";
 import { LeadActionsProvider, useLeadActions } from "../lead-actions";
 import { DeskCard } from "../pipeline/desk-card";
 import type { DeskMember } from "../pipeline/handoff-sheet";
@@ -64,6 +66,7 @@ type Tab = (typeof TABS)[number];
 function Detail({ detail, staff, settings, manager, deskMembers }: Props & { manager: boolean }) {
   const { lead, followUps, notes, events, related, importInfo } = detail;
   const actions = useLeadActions();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("activity");
   const [stageOpen, setStageOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -155,6 +158,7 @@ function Detail({ detail, staff, settings, manager, deskMembers }: Props & { man
               <FileText /> Quotation
             </Link>
           </Button>
+          {staff.role === "admin" ? <ArchiveLeadsButton leadIds={[lead.id]} size="md" variant="ghost" onArchived={() => router.push("/leads")} /> : null}
         </div>
       </header>
 

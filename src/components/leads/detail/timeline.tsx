@@ -1,4 +1,6 @@
 import {
+  Archive,
+  ArchiveRestore,
   ArrowRightLeft,
   BadgeCheck,
   Bot,
@@ -116,6 +118,10 @@ function describe(e: Event): { icon: ReactNode; title: ReactNode; detail?: React
       return { icon: <Bot />, title: "Stopped AI calls for this lead" };
     case "ai_calls_resumed":
       return { icon: <Bot />, title: "Allowed AI calls for this lead again" };
+    case "lead_archived":
+      return { icon: <Archive />, title: "Archived this lead", detail: s("reason") || undefined };
+    case "lead_restored":
+      return { icon: <ArchiveRestore />, title: "Restored this lead from the archive" };
     case "note_added":
       return { icon: <StickyNote />, title: "Added a note", detail: s("excerpt") || undefined };
     case "note_edited":

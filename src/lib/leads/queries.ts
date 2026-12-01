@@ -432,3 +432,27 @@ export async function getPipelineKpis(from: string, to: string): Promise<Pipelin
     outstanding: num(k.outstanding),
   };
 }
+
+export type ArchivedLead = {
+  id: string;
+  lead_number: number;
+  customer_name: string;
+  phone_e164: string;
+  stage: string;
+  owner_name: string | null;
+  archived_at: string;
+  archived_by_name: string | null;
+  reason: string | null;
+};
+
+/** Admin: archived leads, newest first (the RPC refuses anyone else). */
+export async function getArchivedLeads(query: string | null, page: number, perPage = 50): Promise<{ total: number; rows: ArchivedLead[] }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("archived_leads", {
+    p_query: query || null,
+    p_limit: perPage,
+    p_offset: Math.max(0, page - 1) * perPage,
+  });
+  if (error) throw new Error(error.message);
+  return data as { total: number; rows: ArchivedLead[] };
+}

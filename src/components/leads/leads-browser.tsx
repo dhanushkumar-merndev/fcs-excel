@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileSpreadsheet, Plus, SlidersHorizontal, Upload, UserPlus, X } from "lucide-react";
+import { Archive, Download, FileSpreadsheet, Plus, SlidersHorizontal, Upload, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -14,6 +14,7 @@ import { activeFilterCount, parseExplicitFilters, SORTS, toRpcFilters, VIEWS, ty
 import type { FilterOptions } from "@/lib/leads/queries";
 import { cn, formatCount } from "@/lib/utils";
 import { AiDialerSwitch } from "./ai-dialer-switch";
+import { ArchiveLeadsButton } from "./archive-leads";
 import { FilterChips, FiltersSheet } from "./filters-sheet";
 import { LeadActionsProvider, useLeadActions } from "./lead-actions";
 import { LeadCard } from "./lead-card";
@@ -116,6 +117,11 @@ function Browser({
         actions={
           <>
             {aiDialer ? <AiDialerSwitch enabled={aiDialer.enabled} /> : null}
+            {staff.role === "admin" ? (
+              <Link href="/leads/archived" className={buttonVariants({ variant: "ghost", size: "md" })}>
+                <Archive /> <span className="hidden sm:inline">Archived</span>
+              </Link>
+            ) : null}
             {canExport ? (
               <Menu>
                 <MenuTrigger className={buttonVariants({ variant: "secondary", size: "md" })}>
@@ -360,6 +366,15 @@ function Browser({
                 >
                   <UserPlus /> Assign
                 </Button>
+              ) : null}
+              {staff.role === "admin" && !allMatching ? (
+                <ArchiveLeadsButton
+                  leadIds={[...selected]}
+                  onArchived={() => {
+                    setSelected(new Set());
+                    setAllMatching(false);
+                  }}
+                />
               ) : null}
               {canExport ? (
                 <a
