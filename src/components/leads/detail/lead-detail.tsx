@@ -224,7 +224,17 @@ function Detail({ detail, staff, settings, manager, deskMembers }: Props & { man
             aiCallingOn={Boolean(settings?.ai_calling_enabled)}
           />
 
-          {detail.aiCalls.length ? <AiCalls calls={detail.aiCalls} lead={lead as unknown as Partial<AiLead>} onApply={applyAi} /> : null}
+          {detail.aiCalls.length ? <AiCalls
+              calls={detail.aiCalls}
+              lead={lead as unknown as Partial<AiLead>}
+              onApply={applyAi}
+              canRetry={
+                lead.phase === "lead_desk" &&
+                (lead.stage === "new" || lead.stage === "contact_attempted") &&
+                !lead.ai_calls_paused &&
+                !lead.archived_at
+              }
+            /> : null}
 
           {/* Event facts */}
           <Card>

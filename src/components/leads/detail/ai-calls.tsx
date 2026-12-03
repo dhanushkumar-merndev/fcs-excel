@@ -12,7 +12,18 @@ import { aiOutcomeLabel, aiOutcomeTone, formatDuration, languageLabel, suggested
 const TONE_TINT: Record<AiTone, "green" | "amber" | "red" | "blue"> = { good: "green", warn: "amber", bad: "red", neutral: "blue" };
 
 /** Every AI call on this lead: outcome, summary, recording and transcript, plus what it heard. */
-export function AiCalls({ calls, lead, onApply }: { calls: AiCallRow[]; lead: Partial<AiLead>; onApply: (suggestions: Suggestion[]) => void }) {
+export function AiCalls({
+  calls,
+  lead,
+  onApply,
+  canRetry = true,
+}: {
+  calls: AiCallRow[];
+  lead: Partial<AiLead>;
+  onApply: (suggestions: Suggestion[]) => void;
+  /** The AI may still call this lead (BDE 1, New or Contact Attempted, not stopped or archived). */
+  canRetry?: boolean;
+}) {
   const latestWithAnswers = calls.find((c) => c.result_at && Object.keys(c.answers ?? {}).length);
   const suggestions = latestWithAnswers ? suggestedDetails(latestWithAnswers.answers, lead) : [];
 
@@ -49,7 +60,7 @@ export function AiCalls({ calls, lead, onApply }: { calls: AiCallRow[]; lead: Pa
         ) : null}
 
         <ol className="flex flex-col gap-3">
-          {calls.map((c) => (
+          {calls.map((c, i) => (
             <li key={c.id} className="rounded-xl border border-line p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tint={TONE_TINT[aiOutcomeTone(c)]} dot={c.status === "dialing" || c.status === "in_call"}>
@@ -70,7 +81,8 @@ export function AiCalls({ calls, lead, onApply }: { calls: AiCallRow[]; lead: Pa
               </div>
               {c.summary ? <p className="mt-2 text-sm whitespace-pre-line">{c.summary}</p> : null}
               {c.status === "failed" && c.error ? <p className="mt-2 text-[13px] text-fg-muted">{c.error}</p> : null}
-              {c.status === "no_answer" && !c.final && c.retry_at ? (
+              {/* Only the latest attempt retries, and the dialer re-checks the lead first (a Lost lead is skipped). */}
+              {i === 0 && canRetry && c.status === "no_answer" && !c.final && c.retry_at ? (
                 <p className="mt-2 text-[13px] text-fg-muted">The AI tries again after {formatDateTime(c.retry_at)}.</p>
               ) : null}
               {c.has_recording ? (
