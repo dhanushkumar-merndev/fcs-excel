@@ -13,7 +13,8 @@ import { useOnOpen, useRequestId } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 import { useRunAction } from "../use-run-action";
 
-export type Requirement = { label: string; met: boolean };
+/** `fix` says where to go to meet it: Edit details (default) or Log call. */
+export type Requirement = { label: string; met: boolean; fix?: "details" | "call" };
 
 export type DeskMember = { id: string; full_name: string; desk: Phase | null };
 
@@ -30,6 +31,7 @@ export function HandoffSheet({
   open,
   onOpenChange,
   onEditDetails,
+  onLogCall,
 }: {
   lead: { id: string; version: number; customer_name: string; phase: string };
   toPhase: Phase;
@@ -42,6 +44,7 @@ export function HandoffSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEditDetails?: () => void;
+  onLogCall?: () => void;
 }) {
   const run = useRunAction();
   const [requestId, rotate] = useRequestId();
@@ -60,6 +63,12 @@ export function HandoffSheet({
 
   const reqs = requirements[toPhase] ?? [];
   const missing = reqs.filter((r) => !r.met);
+  const needsCall = missing.some((r) => r.fix === "call");
+  const needsDetails = missing.some((r) => r.fix !== "call");
+  const goTo = (open: () => void) => {
+    onOpenChange(false);
+    open();
+  };
   const deskPeople = members?.filter((m) => m.desk === toPhase) ?? [];
 
   async function save() {
@@ -123,18 +132,19 @@ export function HandoffSheet({
                 </li>
               ))}
             </ul>
-            {missing.length && onEditDetails ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                className="mt-3"
-                onClick={() => {
-                  onOpenChange(false);
-                  onEditDetails();
-                }}
-              >
-                Fill in details
-              </Button>
+            {(needsCall && onLogCall) || (needsDetails && onEditDetails) ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {needsCall && onLogCall ? (
+                  <Button size="sm" variant="secondary" onClick={() => goTo(onLogCall)}>
+                    Log a call
+                  </Button>
+                ) : null}
+                {needsDetails && onEditDetails ? (
+                  <Button size="sm" variant="secondary" onClick={() => goTo(onEditDetails)}>
+                    Fill in details
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}

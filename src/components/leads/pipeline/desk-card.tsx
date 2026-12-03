@@ -36,14 +36,18 @@ export function paymentTotals(payments: LeadDetail["payments"], bookingValue: un
   return { advance, balance, refund, paid, due: value === null ? null : Math.max(0, value - paid) };
 }
 
-export function requirementsFor(lead: Lead, events: LeadDetail["events"]): Partial<Record<Phase, Requirement[]>> {
+export function requirementsFor(
+  lead: Lead,
+  events: LeadDetail["events"],
+  aiCalls: LeadDetail["aiCalls"] = [],
+): Partial<Record<Phase, Requirement[]>> {
+  // Same rule as handoff_lead: a connected call someone logged, or a connected AI call.
+  const connected =
+    events.some((e) => e.event_type === "call_logged" && (e.payload as { outcome?: string }).outcome === "connected") ||
+    events.some((e) => e.event_type === "ai_call" && (e.payload as { call_outcome?: string }).call_outcome === "connected") ||
+    aiCalls.some((c) => c.call_outcome === "connected");
   return {
-    qualification: [
-      {
-        label: "Connected call logged",
-        met: events.some((e) => e.event_type === "call_logged" && (e.payload as { outcome?: string }).outcome === "connected"),
-      },
-    ],
+    qualification: [{ label: "Connected call logged", met: connected, fix: "call" }],
     closing: [
       { label: "Event type", met: Boolean(lead.occasion_code) },
       { label: "Event date", met: Boolean(lead.event_date) },
@@ -69,6 +73,7 @@ export function DeskCard({
   members,
   pendingFollowUps,
   onEditDetails,
+  onLogCall,
   aiCallingOn = false,
 }: {
   detail: LeadDetail;
@@ -77,10 +82,12 @@ export function DeskCard({
   members?: DeskMember[];
   pendingFollowUps: number;
   onEditDetails: () => void;
+  /** Opens Log call for this lead (the BDE 2 hand-over needs a connected call). */
+  onLogCall?: () => void;
   /** AI calling is switched on for the business (Settings). */
   aiCallingOn?: boolean;
 }) {
-  const { lead, payments, handoffs, events } = detail;
+  const { lead, payments, handoffs, events, aiCalls } = detail;
   const run = useRunAction();
   const [ackId, rotateAck] = useRequestId();
   const [open, setOpen] = useState<Open>(null);
@@ -94,7 +101,7 @@ export function DeskCard({
   const lost = closed && !booked;
   const next = nextPhase(phase);
   const totals = paymentTotals(payments, lead.booking_value_inr);
-  const requirements = requirementsFor(lead, events);
+  const requirements = requirementsFor(lead, events, aiCalls);
   const rank = PHASES.findIndex((p) => p.value === phase);
   const canTakePayment = !lost && (phase === "closing" || phase === "operations" || booked);
   const inOps = booked && phase === "operations";
@@ -342,6 +349,7 @@ export function DeskCard({
           open={open === "handoff"}
           onOpenChange={close}
           onEditDetails={onEditDetails}
+          onLogCall={onLogCall}
         />
       ) : null}
       {manager ? (
@@ -354,6 +362,7 @@ export function DeskCard({
           open={open === "move"}
           onOpenChange={close}
           onEditDetails={onEditDetails}
+          onLogCall={onLogCall}
         />
       ) : null}
       <PaymentSheet
