@@ -1,8 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { useSyncedState } from "@/lib/hooks";
+import { useRef, useState } from "react";
 
 /** Debounced search that writes to the URL; Enter searches immediately. */
 export function SearchInput({
@@ -16,18 +15,33 @@ export function SearchInput({
   label?: string;
   placeholder?: string;
 }) {
-  const [value, setValue] = useSyncedState(defaultValue);
+  const [value, setValue] = useState(defaultValue);
   const timer = useRef<number | undefined>(undefined);
-  const last = useRef(defaultValue);
-  useEffect(() => {
-    last.current = defaultValue;
-  }, [defaultValue]);
+  // The query currently applied (or on its way), and the ones this box sent that haven't landed.
+  const [applied, setApplied] = useState(defaultValue);
+  const [sent, setSent] = useState<string[]>([]);
+  const [prevDefault, setPrevDefault] = useState(defaultValue);
+  if (prevDefault !== defaultValue) {
+    setPrevDefault(defaultValue);
+    const i = sent.indexOf(defaultValue);
+    if (i === -1) {
+      // Changed from outside (back button, a view or filter reset): show it.
+      setValue(defaultValue);
+      setApplied(defaultValue);
+      setSent([]);
+    } else {
+      // Results for a search typed here. Leave the text alone: the person may have kept typing,
+      // and putting back an older query ("San" over "Sanjay") is what made typing feel jumpy.
+      setSent(sent.slice(i + 1));
+    }
+  }
 
   function submit(next: string) {
     window.clearTimeout(timer.current);
     const q = next.trim();
-    if (q === last.current) return;
-    last.current = q;
+    if (q === applied) return;
+    setApplied(q);
+    setSent((s) => [...s, q]);
     onSearch(q);
   }
 
