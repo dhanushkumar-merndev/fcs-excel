@@ -92,9 +92,9 @@ describe("import pipeline", () => {
     expect(other).toEqual({ n: 0 });
   });
 
-  it("rejects the 1,001-row file before anything is saved", async () => {
-    const result = await stage("too-many-1001.xlsx");
-    expect(result.limit).toMatch(/1,001 data rows/);
+  it("rejects the 3,001-row file before anything is saved", async () => {
+    const result = await stage("too-many-3001.xlsx");
+    expect(result.limit).toMatch(/3,001 data rows/);
   });
 
   it("requires an explicit decision for a possible duplicate event", async () => {

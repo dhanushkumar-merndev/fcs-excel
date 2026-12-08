@@ -27,7 +27,7 @@ export const TEMPLATE_COLUMNS = [
 
 export type TemplateKey = (typeof TEMPLATE_COLUMNS)[number]["key"];
 export const REQUIRED_KEYS: TemplateKey[] = ["full_name", "phone"];
-export const MAX_IMPORT_ROWS = 1000;
+export const MAX_IMPORT_ROWS = 3000;
 
 /** Column → source header. null means "not in this file". */
 export type ColumnMapping = Partial<Record<TemplateKey, string | null>>;

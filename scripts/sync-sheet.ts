@@ -73,7 +73,7 @@ Possible duplicate events: ${s.possibleDuplicates}  → skipped, listed in the i
 Repeated within the tab:   ${s.repeatedInSheet}  → skipped
 Invalid (no usable phone): ${s.invalid}${list(byReason((r) => r.status === "invalid"))}
 Left for later runs:       ${s.remaining}
-Batches:                   ${plan.chunks.length} (≤ 1,000 rows each)
+Batches:                   ${plan.chunks.length} (≤ 3,000 rows each)
 Column mapping:            ${Object.entries(plan.mapping).filter(([, h]) => h).map(([k, h]) => (k === h ? k : `${k}←"${h}"`)).join(", ")}`);
 }
 console.log("\nNothing was changed.");

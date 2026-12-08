@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
 
   const rows = buildStagedRows(plan);
 
-  // Rows are staged in one call (≤ 1,000); processing then runs in recoverable chunks.
+  // Rows are staged in one call (≤ 3,000); processing then runs in recoverable chunks.
   const { error: stageError } = await supabase.rpc("import_stage_rows", { p_batch_id: batchId, p_rows: rows });
   if (stageError) return dbErrorResponse(stageError);
 

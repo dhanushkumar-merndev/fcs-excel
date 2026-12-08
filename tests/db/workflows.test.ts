@@ -317,10 +317,10 @@ describe("imports", () => {
     expect(again).toMatchObject({ created: 1, failed: 1, pending: 0 });
   });
 
-  it("rejects more than 1,000 rows", async () => {
+  it("rejects more than 3,000 rows", async () => {
     await expect(
-      rpc(MANAGER, "import_create_batch", { p_client_token: randomUUID(), p_meta: { file_name: "big.xlsx", total_rows: 1001 } }),
-    ).rejects.toThrow(/limit is 1,000/);
+      rpc(MANAGER, "import_create_batch", { p_client_token: randomUUID(), p_meta: { file_name: "big.xlsx", total_rows: 3001 } }),
+    ).rejects.toThrow(/limit is 3,000/);
   });
 
   it("is idempotent per client token", async () => {

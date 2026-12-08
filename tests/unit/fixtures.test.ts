@@ -41,10 +41,10 @@ describe("fixture files", () => {
     }
   });
 
-  it("too-many-1001.xlsx is rejected with a clear message", () => {
-    const { sheet } = load("too-many-1001.xlsx");
-    expect(sheet.rows).toHaveLength(1001);
-    expect(rowLimitError(sheet.rows.length)).toMatch(/1,001 data rows.*limit is 1,000/);
+  it("too-many-3001.xlsx is rejected with a clear message", () => {
+    const { sheet } = load("too-many-3001.xlsx");
+    expect(sheet.rows).toHaveLength(3001);
+    expect(rowLimitError(sheet.rows.length)).toMatch(/3,001 data rows.*limit is 3,000/);
   });
 
   it("edge-cases.xlsx: messy headers, blank rows, yearless/ambiguous/impossible dates, damaged IDs, duplicates", () => {

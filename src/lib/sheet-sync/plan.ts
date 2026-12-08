@@ -67,7 +67,7 @@ export type SyncPlan =
       prefixHash: string;
       hasMore: boolean;
       mapping: ColumnMapping;
-      /** Rows to stage, ≤ 1,000 per batch. */
+      /** Rows to stage, ≤ 3,000 per batch. */
       chunks: StagedRow[][];
       summary: SyncSummary;
     };

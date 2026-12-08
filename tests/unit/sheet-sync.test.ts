@@ -61,11 +61,11 @@ describe("sheet sync planning", () => {
     expect(await planSheetSync(sheet(1, 5), stateAfter(third), lookups, 2)).toEqual({ kind: "unchanged" });
   });
 
-  it("splits large imports into batches of at most 1,000 rows", async () => {
+  it("splits large imports into batches of at most 3,000 rows", async () => {
     const { lookups } = emptyCrm();
-    const plan = await planSheetSync(sheet(1, 1500), START, lookups);
+    const plan = await planSheetSync(sheet(1, 4500), START, lookups, 4500);
     if (plan.kind !== "changed") throw new Error("expected a change");
-    expect(plan.chunks.map((c) => c.length)).toEqual([1000, 500]);
+    expect(plan.chunks.map((c) => c.length)).toEqual([3000, 1500]);
   });
 
   it("stops on a sheet whose header row lost a required column", async () => {

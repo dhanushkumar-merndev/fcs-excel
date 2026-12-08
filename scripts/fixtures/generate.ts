@@ -43,8 +43,8 @@ writeFileSync(
 );
 console.log("  tests/fixtures/valid-1000.csv");
 
-const thousandOne = Array.from({ length: 1001 }, (_, i) => row(i, { idBase: 1202119000000000n }));
-writeXlsx("too-many-1001.xlsx", textSheet(thousandOne));
+const overLimit = Array.from({ length: 3001 }, (_, i) => row(i, { idBase: 1202119000000000n }));
+writeXlsx("too-many-3001.xlsx", textSheet(overLimit));
 
 // Edge cases from the spec, with messy headers and blank rows.
 const messyHeaders = HEADERS.map((h) => (h === "id" ? "ID " : h === "full_name" ? " Full_Name" : h === "phone" ? "PHONE" : h === "CRM UPDATE" ? "crm update " : h));

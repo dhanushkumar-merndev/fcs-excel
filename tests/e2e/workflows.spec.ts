@@ -64,11 +64,11 @@ test.describe("salesperson", () => {
 });
 
 test.describe("manager", () => {
-  test("1,001-row file gets a clear limit message", async ({ page }) => {
+  test("3,001-row file gets a clear limit message", async ({ page }) => {
     await signIn(page, "MANAGER");
     await page.goto("/imports/new");
-    await page.locator('input[type="file"]').setInputFiles(fixture("too-many-1001.xlsx"));
-    await expect(page.getByText(/1,001 data rows.*limit is 1,000/)).toBeVisible();
+    await page.locator('input[type="file"]').setInputFiles(fixture("too-many-3001.xlsx"));
+    await expect(page.getByText(/3,001 data rows.*limit is 3,000/)).toBeVisible();
   });
 
   test("bulk-assign from the leads list and export the filtered result", async ({ page }) => {
