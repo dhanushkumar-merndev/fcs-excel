@@ -16,7 +16,7 @@ import type { YearChoice } from "../import/dates";
 import type { ExistingLead } from "../import/duplicates";
 import type { NormalizedRow } from "../import/normalize";
 import { ImportFileError, parseCsv } from "../import/parse";
-import { buildStagedRows, chunkMatchKeys, matchKeys, normalizeAll, prepareImport, type Decision } from "../import/prepare";
+import { buildStagedRows, findAllMatches, matchKeys, normalizeAll, prepareImport, type Decision } from "../import/prepare";
 import { autoMapHeaders, MAX_IMPORT_ROWS, missingRequired, TEMPLATE_COLUMNS, type ColumnMapping } from "../import/template";
 
 export class SheetSyncError extends Error {}
@@ -40,7 +40,8 @@ export const SYNC_YEAR_CHOICE: YearChoice = { mode: "after_created" };
 export const SYNC_FILE_NAME = "Google Sheet sync";
 /** New rows staged per run; a bigger backlog continues on the next run. */
 export const MAX_ROWS_PER_RUN = 2000;
-const KEYS_PER_LOOKUP = 1000;
+/** IDs and fingerprints per lookup: both lists together stay under the API's 1,000-row response cap. */
+const KEYS_PER_LOOKUP = 400;
 
 export type StagedRow = ReturnType<typeof buildStagedRows>[number];
 
@@ -151,12 +152,7 @@ export async function planSheetSync(
   // back; rows between are then rechecked as new, which is safe: known keys are filtered again.)
   const processedThroughRow = hasMore ? batch[batch.length - 1].rowNumber : (rows[rows.length - 1]?.rowNumber ?? 0);
 
-  const existing = new Map<string, ExistingLead>();
-  for (const part of chunkMatchKeys(matchKeys(batch))) {
-    if (!part.phones.length && !part.externalIds.length && !part.rawIds.length) continue;
-    for (const lead of await lookups.findMatches(part)) existing.set(lead.lead_id, lead);
-  }
-  const leads = [...existing.values()];
+  const leads = await findAllMatches(matchKeys(batch), (part) => lookups.findMatches(part));
 
   // Nobody reviews a sync: possible duplicate events (same phone, same event) are skipped and
   // stay visible in the batch's row report.

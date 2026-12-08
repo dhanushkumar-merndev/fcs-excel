@@ -54,6 +54,39 @@ export function chunkMatchKeys(keys: ReturnType<typeof matchKeys>, size = 1000) 
   }));
 }
 
+/** Most rows the database API returns for one request (Supabase max-rows); more are cut off silently. */
+export const MATCH_RESULT_CAP = 1000;
+/** Keys per lookup request: low enough that repeat customers rarely push a response to the cap. */
+export const MATCH_KEYS_PER_REQUEST = 300;
+
+/**
+ * Looks up existing leads for all keys, in parts. A part whose response reaches the API's row cap
+ * may have been cut off, so it is split in half and asked again until every response fits.
+ */
+export async function findAllMatches(
+  keys: ReturnType<typeof matchKeys>,
+  fetchPart: (part: ReturnType<typeof matchKeys>) => Promise<ExistingLead[]>,
+  size = MATCH_KEYS_PER_REQUEST,
+): Promise<ExistingLead[]> {
+  const found = new Map<string, ExistingLead>();
+  const run = async (part: ReturnType<typeof matchKeys>): Promise<void> => {
+    const count = part.phones.length + part.externalIds.length + part.rawIds.length;
+    if (!count) return;
+    const leads = await fetchPart(part);
+    if (leads.length >= MATCH_RESULT_CAP && count > 1) {
+      const half = (list: string[]) => [list.slice(0, Math.ceil(list.length / 2)), list.slice(Math.ceil(list.length / 2))];
+      const [p1, p2] = half(part.phones);
+      const [e1, e2] = half(part.externalIds);
+      const [r1, r2] = half(part.rawIds);
+      await Promise.all([run({ phones: p1, externalIds: e1, rawIds: r1 }), run({ phones: p2, externalIds: e2, rawIds: r2 })]);
+      return;
+    }
+    for (const lead of leads) found.set(lead.lead_id, lead);
+  };
+  await Promise.all(chunkMatchKeys(keys, size).map(run));
+  return [...found.values()];
+}
+
 export function normalizeAll(rows: RawRow[], mapping: ColumnMapping, yearChoice: YearChoice) {
   return rows.map((r) => normalizeRow(r, mapping, yearChoice));
 }

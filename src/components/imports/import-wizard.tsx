@@ -15,7 +15,7 @@ import type { WorkloadRow } from "@/lib/domain/types";
 import type { YearChoice } from "@/lib/import/dates";
 import type { ExistingLead } from "@/lib/import/duplicates";
 import { ImportFileError, parseImportFile, rowLimitError, type ParsedFile, type ParsedSheet } from "@/lib/import/parse";
-import { chunkMatchKeys, decisionsForSheet, matchKeys, normalizeSheets, prepareImport, summarizeBySheet, type Decision } from "@/lib/import/prepare";
+import { decisionsForSheet, findAllMatches, matchKeys, normalizeSheets, prepareImport, summarizeBySheet, type Decision } from "@/lib/import/prepare";
 import { autoMapHeaders, MAX_IMPORT_ROWS, missingRequired, type ColumnMapping } from "@/lib/import/template";
 import { cn } from "@/lib/utils";
 import { ConfirmStep } from "./steps/confirm-step";
@@ -163,21 +163,19 @@ export function ImportWizard({ workload, roundRobin }: { workload: WorkloadRow[]
     setMatchError(null);
     setExisting(null);
     try {
-      // Several sheets can hold more than one request's worth of phones and IDs: check in parts.
-      const parts = await Promise.all(
-        chunkMatchKeys(matchKeys(normalized)).map(async (keys) => {
-          const res = await fetch("/api/imports/matches", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(keys),
-          });
-          if (res.status === 401) reportSessionExpired();
-          const json = await res.json();
-          if (!res.ok) throw new Error(json.message ?? "Couldn't check duplicates.");
-          return json.matches as ExistingLead[];
-        }),
-      );
-      setExisting([...new Map(parts.flat().map((m) => [m.lead_id, m])).values()]);
+      // Checked in parts: a big file holds more phones and IDs than one response can return.
+      const matches = await findAllMatches(matchKeys(normalized), async (keys) => {
+        const res = await fetch("/api/imports/matches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(keys),
+        });
+        if (res.status === 401) reportSessionExpired();
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message ?? "Couldn't check duplicates.");
+        return json.matches as ExistingLead[];
+      });
+      setExisting(matches);
     } catch (error) {
       setMatchError(error instanceof Error ? error.message : "Couldn't check duplicates. Check your connection and try again.");
     }
