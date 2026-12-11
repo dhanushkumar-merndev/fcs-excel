@@ -206,6 +206,55 @@ describe("row normalization", () => {
     expect(eventTiming("31 nov")).toBeNull();
   });
 
+  it("reads the grand-events and small-events forms' questions", () => {
+    const grand = ["id", "created_time", "platform", "what_is_the_occasion?", "how_many_guests_are_you_expecting?", "when_is_your_event?", "full_name", "phone_number"];
+    expect(autoMapHeaders(grand)).toMatchObject({
+      occasion: "what_is_the_occasion?",
+      guests: "how_many_guests_are_you_expecting?",
+      event_date: "when_is_your_event?",
+    });
+    const g = normalizeRow(
+      {
+        rowNumber: 2,
+        cells: {
+          id: s("l:1802140044417017"),
+          created_time: s("2026-12-07T10:43:07-05:00"),
+          platform: s("ig"),
+          "what_is_the_occasion?": s("birthday_or_anniversary"),
+          "how_many_guests_are_you_expecting?": s("more_than_100"),
+          "when_is_your_event?": s("next_month"),
+          full_name: s("Test Lead"),
+          phone_number: s("p:+919845738576"),
+        },
+      },
+      autoMapHeaders(grand),
+      { mode: "after_created" },
+    );
+    expect(g.lead).toMatchObject({ occasion_code: "birthday_or_anniversary", guest_range: "more_than_100", event_date_raw: "next_month", event_date_status: "missing" });
+    expect(g.lead.review_flags).toEqual([]);
+
+    const small = ["id", "created_time", "what_is_the_occasion?", "how_many_guests_are_you_expecting?", "when_is_your_event?_pls_mention_the_date_", "full_name", "phone_number"];
+    const smallMapping = autoMapHeaders(small);
+    expect(smallMapping.event_date).toBe("when_is_your_event?_pls_mention_the_date_");
+    const sm = normalizeRow(
+      {
+        rowNumber: 2,
+        cells: {
+          id: s("l:1802140044417018"),
+          created_time: s("2026-12-07T10:43:07-05:00"),
+          "what_is_the_occasion?": s("family_gathering"),
+          "how_many_guests_are_you_expecting?": s("21–30"),
+          "when_is_your_event?_pls_mention_the_date_": s("25th December"),
+          full_name: s("Test Lead"),
+          phone_number: s("p:+919845738576"),
+        },
+      },
+      smallMapping,
+      { mode: "after_created" },
+    );
+    expect(sm.lead).toMatchObject({ occasion_code: "family_gathering", guest_range: "21–30", event_date: "2026-12-25", event_date_status: "confirmed" });
+  });
+
   it("applies an explicit year choice", () => {
     const row = normalizeRow(templateRow(2, base), mapping, { mode: "fixed", year: 2026 });
     expect(row.lead).toMatchObject({ event_date: "2026-10-29", event_date_status: "confirmed" });
